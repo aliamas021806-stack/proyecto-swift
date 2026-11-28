@@ -1,0 +1,7 @@
+# Copia este fichero a Firebase.xcconfig (está en .gitignore) y rellena los valores.
+# La API key es PÚBLICA de cliente: la seguridad real la ponen las Reglas de Firestore.
+FIREBASE_PROJECT_ID   = citas-medicas-e19ca
+FIREBASE_APP_ID       = 1:1089054062710:android:7ce90d552c8ff466c04757
+FIREBASE_SENDER_ID    = 1089054062710
+FIREBASE_DATABASE_ID  = (default)
+FIREBASE_API_KEY      = PEGA_AQUI_TU_API_KEY

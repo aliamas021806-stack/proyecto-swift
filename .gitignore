@@ -1,0 +1,24 @@
+# Swift
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+
+# Credenciales (NUNCA al repo)
+Firebase.xcconfig
+GoogleService-Info.plist
+*.local.xcconfig
+
+# Flutter (preview)
+preview/.dart_tool/
+preview/build/
+preview/.flutter-plugins*
+preview/pubspec.lock
+preview/android/
+preview/ios/
+preview/web/icons/
+
+# Basura
+.DS_Store
+server.log
