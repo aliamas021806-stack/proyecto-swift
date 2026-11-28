@@ -45,6 +45,9 @@ struct StatusChip: View {
             .background(color.opacity(0.14))
             .clipShape(Capsule())
             .fixedSize()
+            // §13.8 — permite a las pruebas de UI leer la etiqueta del chip.
+            .accessibilityIdentifier("chip_estado")
+            .accessibilityValue(label)
     }
 }
 

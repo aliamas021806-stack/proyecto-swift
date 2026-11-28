@@ -32,6 +32,8 @@ class Demo extends ChangeNotifier {
   static final Demo i = Demo._();
 
   Role role = Role.patient;
+  /// uid del paciente conectado: «Mis Citas» filtra por él.
+  String uid = 'uid_laura';
   String nombre = 'Laura';
   String email = 'paciente.demo01@example.com';
   int edad = 34;
@@ -48,14 +50,18 @@ class Demo extends ChangeNotifier {
     citas
       ..clear()
       ..addAll([
-        // Sofia Campos 27 (ayer en la demo) CANCELADA → no debe verse en agenda
-        Appointment(id: 'c1', ownerId: 'uid_paciente', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofia Campos', patientAge: 34, date: ayer, time: '16:00', status: Status.cancelled, reason: 'Revisión'),
-        // Sofia Campos MAÑANA confirmada → chip «Programada», sin botones
-        Appointment(id: 'c2', ownerId: 'uid_paciente', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofia Campos', patientAge: 34, date: manana, time: '16:00', status: Status.confirmed, reason: 'Control'),
-        // Hoy: una pendiente y una atendida
-        Appointment(id: 'c3', ownerId: 'uid_paciente', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '09:00', status: Status.confirmed, reason: 'Dolor de cabeza'),
-        Appointment(id: 'c4', ownerId: 'uid_paciente', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Andrés Molina', patientAge: 47, date: hoy, time: '10:00', status: Status.attended),
-        Appointment(id: 'c5', ownerId: 'uid_paciente', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '12:00', status: Status.noShow),
+        // ── Paciente conectado: Laura Jiménez (uid_laura) ──
+        // AYER cancelada → la agenda del médico NO debe pintarla como tarjeta
+        Appointment(id: 'c1', ownerId: 'uid_sofia', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofia Campos', patientAge: 34, date: ayer, time: '16:00', status: Status.cancelled, reason: 'Revisión'),
+        // MAÑANA confirmada → chip «Programada» y sin botones
+        Appointment(id: 'c2', ownerId: 'uid_sofia', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofia Campos', patientAge: 34, date: manana, time: '16:00', status: Status.confirmed, reason: 'Control'),
+        // Hoy: una pendiente (mía) y una atendida (de otro paciente)
+        Appointment(id: 'c3', ownerId: 'uid_laura', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '09:00', status: Status.confirmed, reason: 'Dolor de cabeza'),
+        Appointment(id: 'c4', ownerId: 'uid_andres', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Andrés Molina', patientAge: 47, date: hoy, time: '10:00', status: Status.attended),
+        // Otra mía, con un segundo médico
+        Appointment(id: 'c5', ownerId: 'uid_laura', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '12:00', status: Status.noShow),
+        // Cita de OTRO paciente (Carmen) → no debe aparecer en «Mis Citas» de Laura
+        Appointment(id: 'c6', ownerId: 'uid_carmen', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Carmen Delgado', patientAge: 29, date: manana, time: '10:00', status: Status.confirmed, reason: 'Chequeo'),
       ]);
   }
 
@@ -63,9 +69,22 @@ class Demo extends ChangeNotifier {
         role == Role.doctor ? citas.where((c) => c.doctorId == 'doc_02').toList() : citas,
       );
 
-  List<Appointment> get misCitas =>
-      (role == Role.doctor ? citas.where((c) => c.doctorId == 'doc_02').toList() : citas)
-        ..sort((a, b) => Appointment.comparar(b, a));
+  /// §6.4 — SOLO las citas del paciente conectado (`ownerId == uid`),
+  /// orden fecha y hora descendente. Nunca «todas».
+  List<Appointment> get misCitas {
+    final mias = role == Role.doctor
+        ? citas.where((c) => c.doctorId == 'doc_02').toList()
+        : citas.where((c) => c.ownerId == uid).toList();
+    return mias..sort((a, b) => Appointment.comparar(b, a));
+  }
+
+  /// Cifras del Perfil contadas sobre lo que corresponde a cada rol.
+  Resumen get resumenPerfil {
+    if (role == Role.doctor) {
+      return contarCitas(citas.where((c) => c.doctorId == 'doc_02').toList());
+    }
+    return contarCitas(citas.where((c) => c.ownerId == uid).toList());
+  }
 
   void avisar(String m) {
     toast = m;
@@ -101,7 +120,7 @@ class Demo extends ChangeNotifier {
   void agendar(Doctor d, String fecha, String hora, String motivo) {
     citas.add(Appointment(
       id: 'c${DateTime.now().microsecondsSinceEpoch}',
-      ownerId: 'uid_paciente',
+      ownerId: uid,
       doctorId: d.id,
       doctorName: d.fullName,
       specialtyName: d.specialtyName,
@@ -121,12 +140,15 @@ class Demo extends ChangeNotifier {
     if (r == Role.doctor) {
       nombre = 'María';
       email = 'medico.demo02@example.com';
+      uid = 'uid_maria_medico';
     } else if (r == Role.admin) {
       nombre = 'Admin';
       email = 'admin.demo01@example.com';
+      uid = 'uid_admin';
     } else {
       nombre = 'Laura';
       email = 'paciente.demo01@example.com';
+      uid = 'uid_laura';
     }
     notifyListeners();
   }
@@ -767,7 +789,10 @@ class AppointmentsView extends StatelessWidget {
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: P.textPrimary)),
             const SizedBox(height: 4),
             const Text('Consulta y gestiona tus citas', style: TextStyle(color: P.textSecondary)),
-            const SizedBox(height: 18),
+            const SizedBox(height: 8),
+            Text('Solo se muestran tus citas (paciente: ${Demo.i.nombre} Demo)',
+                style: const TextStyle(fontSize: 11, color: P.primary)),
+            const SizedBox(height: 14),
             if (citas.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 60),
@@ -1219,7 +1244,7 @@ class ProfileView extends StatelessWidget {
     return AnimatedBuilder(
       animation: Demo.i,
       builder: (context, _) {
-        final r = Demo.i.resumen;
+        final r = Demo.i.resumenPerfil;
         final role = Demo.i.role;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),

@@ -1,0 +1,95 @@
+# XcodeGen — genera CitasMedicas.xcodeproj
+#
+#   brew install xcodegen
+#   xcodegen generate
+#   open CitasMedicas.xcodeproj
+#
+# El paquete `CitasMedicasCore` (lógica pura testeable) se añade como
+# dependencia local: `swift test` funciona en cualquier máquina.
+
+name: CitasMedicas
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  CitasMedicasCore:
+    path: .
+
+targets:
+  CitasMedicas:
+    type: application
+    platform: iOS
+    sources:
+      - path: CitasMedicas
+    dependencies:
+      - package: CitasMedicasCore
+        product: CitasMedicasCore
+    info:
+      path: CitasMedicas/Info.plist
+      properties:
+        CFBundleDisplayName: Citas Médicas
+        CFBundleShortVersionString: "6.7"
+        CFBundleVersion: "1"
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # ── Credenciales de Firebase (REST, sin SDK) ──────────────────────
+        # Deja FIREBASE_API_KEY vacío para arrancar en MODO DEMO (§4).
+        # O bien usa Firebase.xcconfig (ignorado por git) con:
+        #   FIREBASE_PROJECT_ID / FIREBASE_API_KEY / FIREBASE_APP_ID /
+        #   FIREBASE_DATABASE_ID
+        FIREBASE_PROJECT_ID: "$(FIREBASE_PROJECT_ID)"
+        FIREBASE_API_KEY: "$(FIREBASE_API_KEY)"
+        FIREBASE_APP_ID: "$(FIREBASE_APP_ID)"
+        FIREBASE_DATABASE_ID: "$(FIREBASE_DATABASE_ID)"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.CitasMedicas
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+
+  CitasMedicasTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/CitasMedicasCoreTests
+    dependencies:
+      - package: CitasMedicasCore
+        product: CitasMedicasCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.CitasMedicasTests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  CitasMedicas:
+    build:
+      targets:
+        CitasMedicas: all
+        CitasMedicasTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - CitasMedicasTests

@@ -1,0 +1,343 @@
+//
+//  RemoteRepositories.swift
+//  Implementaciones REST de los repositorios (§2, §5).
+//
+
+import Foundation
+import CitasMedicasCore
+
+// MARK: - Auth
+
+/// Autenticación contra Identity Toolkit, con **degradación segura** (§5.1).
+final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
+
+    private let service: IdentityToolkitService
+    private let session: SessionStore
+
+    init(service: IdentityToolkitService, session: SessionStore) {
+        self.service = service
+        self.session = session
+    }
+
+    func login(email: String, password: String) async throws -> User {
+        let credenciales = try await service.signIn(email: email.trimmed, password: password)
+        return User(id: credenciales.uid, firstName: "", lastName: "",
+                    email: credenciales.email)
+    }
+
+    func register(_ request: RegisterRequest) async throws -> User {
+        let credenciales = try await service.signUp(email: request.email.trimmed,
+                                                    password: request.password)
+        return User(id: credenciales.uid,
+                    firstName: request.firstName.trimmed,
+                    lastName: request.lastName.trimmed,
+                    email: credenciales.email,
+                    phone: request.phone.trimmed,
+                    age: request.age,
+                    bloodType: request.bloodType.trimmed,
+                    insurance: request.insurance.trimmed,
+                    allergies: request.allergies.trimmed,
+                    role: .patient,
+                    doctorId: "")
+    }
+
+    func logout() async {
+        session.clear()
+    }
+}
+
+/// Autenticación en **modo demo**: sin credenciales la app es navegable (§4).
+final class MockAuthRepository: AuthRepository, @unchecked Sendable {
+
+    private let session: SessionStore
+    init(session: SessionStore) { self.session = session }
+
+    /// Cuentas de §15. Los tres correos existen como documentos reales en
+    /// `citas-medicas-e19ca`; en modo demo se emulan aquí con sus mismos uid.
+    private let cuentas: [String: (uid: String, rol: UserRole, nombre: String, apellidos: String, edad: Int)] = [
+        "admin.demo01@example.com": ("uid_admin_demo", .admin, "Admin", "Demo", 40),
+        "paciente.demo01@example.com": ("uid_paciente_demo", .patient, "Laura", "Jiménez", 34),
+        "medico.demo02@example.com": ("alpg2mHdixT481hWSM15aD50YGq1", .doctor, "María", "González", 44)
+    ]
+
+    func login(email: String, password: String) async throws -> User {
+        let clave = email.trimmed.lowercased()
+        guard let cuenta = cuentas[clave] else {
+            // Nunca se regala una sesión ante una cuenta inexistente.
+            throw APIError.auth("EMAIL_NOT_FOUND")
+        }
+        guard password.count >= 4 else {
+            throw APIError.auth("INVALID_PASSWORD")
+        }
+        return User(id: cuenta.uid,
+                    firstName: cuenta.nombre,
+                    lastName: cuenta.apellidos,
+                    email: clave,
+                    phone: "+34 611 220 331",
+                    age: cuenta.edad,
+                    bloodType: "O+",
+                    insurance: "SaludPlus",
+                    allergies: "Penicilina",
+                    role: cuenta.rol,
+                    doctorId: cuenta.rol == .doctor ? "doc_02" : "")
+    }
+
+    func register(_ request: RegisterRequest) async throws -> User {
+        User(id: "uid_\(UUID().uuidString.prefix(8))",
+             firstName: request.firstName.trimmed,
+             lastName: request.lastName.trimmed,
+             email: request.email.trimmed.lowercased(),
+             phone: request.phone.trimmed,
+             age: request.age,
+             bloodType: request.bloodType.trimmed,
+             insurance: request.insurance.trimmed,
+             allergies: request.allergies.trimmed,
+             role: .patient,
+             doctorId: "")
+    }
+
+    func logout() async { session.clear() }
+}
+
+// MARK: - Roles (§9.4)
+
+final class FirestoreRoleRepository: UserRoleRepository, @unchecked Sendable {
+
+    private let service: FirestoreRestService
+    init(service: FirestoreRestService) { self.service = service }
+
+    func loadRole(uid: String, email: String?) async throws -> RoleResolution {
+        // 1) GET /users/{uid}  (404 = no hay perfil todavía, NO es error)
+        let perfil = try? await service.get("users", uid)
+        let rolDeclarado = perfil.flatMap { FirestoreMappers.userRole(from: $0).role }
+        let doctorIdDeclarado = perfil.map { FirestoreMappers.userRole(from: $0).doctorId } ?? ""
+
+        // 2) GET /doctors
+        let docs = (try? await service.list("doctors")) ?? []
+        let doctores = docs.map { FirestoreMappers.doctor(from: $0) }
+
+        let entrada = RoleInputs(userRole: rolDeclarado,
+                                 userDoctorId: doctorIdDeclarado,
+                                 doctors: doctores,
+                                 uid: uid,
+                                 email: email ?? "")
+        let resultado = RoleResolver.resolver(entrada)
+
+        // 3) Reclamar la ficha: solo se escribe `userId`.
+        if let ficha = resultado.reclamarFicha, !ficha.isEmpty {
+            try? await service.update("doctors", id: ficha,
+                                     fields: [FirestoreMappers.Campos.userId: .string(uid)])
+        }
+
+        // 4) Completar /users/{uid} si faltaba el rol.
+        if resultado.escribirPerfil, let doctorId = resultado.resolution.doctorId {
+            var campos: [String: FirestoreValue] = [
+                FirestoreMappers.Campos.role: .string(UserRole.doctor.rawValue),
+                FirestoreMappers.Campos.doctorId: .string(doctorId)
+            ]
+            if let email, email.hasContent {
+                campos[FirestoreMappers.Campos.email] = .string(email.trimmed)
+            }
+            try? await service.update("users", id: uid, fields: campos)
+        }
+
+        return resultado.resolution
+    }
+}
+
+final class MockRoleRepository: UserRoleRepository, @unchecked Sendable {
+    private let session: SessionStore
+    init(session: SessionStore) { self.session = session }
+
+    func loadRole(uid: String, email: String?) async throws -> RoleResolution {
+        let correo = (email ?? "").trimmed.lowercased()
+        if correo.contains("admin") {
+            return RoleResolution(role: .admin)
+        }
+        if correo.contains("medico") {
+            let ficha = MockData.doctores.first { $0.email.lowercased() == correo }
+            return RoleResolution(role: .doctor,
+                                 doctorId: ficha?.id ?? "doc_02",
+                                 doctorProfile: ficha)
+        }
+        return RoleResolution(role: .patient)
+    }
+}
+
+// MARK: - Doctores y especialidades
+
+final class FirestoreDoctorRepository: DoctorRepository, @unchecked Sendable {
+
+    private let service: FirestoreRestService
+    init(service: FirestoreRestService) { self.service = service }
+
+    func specialties() async throws -> [Specialty] {
+        let docs = try await service.list("specialties")
+        let lista = docs.map { FirestoreMappers.specialty(from: $0) }
+        // Si la colección está vacía se usan las 8 de §8.1, para no dejar la
+        // pantalla sin contenido.
+        return lista.isEmpty ? MockData.especialidades : lista
+    }
+
+    func doctors() async throws -> [Doctor] {
+        let docs = try await service.list("doctors")
+        return docs.map { FirestoreMappers.doctor(from: $0) }
+    }
+
+    func doctors(specialtyId: String) async throws -> [Doctor] {
+        // §10.5 — un solo `where` y filtrado/orden en memoria (sin índices).
+        let todos = try await doctors()
+        let id = specialtyId.trimmed
+        guard !id.isEmpty else { return todos }
+        return todos.filter { $0.specialtyId == id }
+    }
+
+    func doctor(id: String) async throws -> Doctor {
+        guard let doc = try await service.get("doctors", id) else {
+            throw APIError.firestore(status: 404, message: "NOT_FOUND")
+        }
+        return FirestoreMappers.doctor(from: doc)
+    }
+
+    func availableSlots(doctorId: String) async throws -> [TimeSlot] {
+        MockData.slots(doctorId: doctorId)
+    }
+
+    func createDoctor(_ ficha: DoctorDraft) async throws -> Doctor {
+        // §6.6 — id determinista a partir del correo.
+        let id = "doc_" + ficha.email.trimmed.lowercased()
+            .replacingOccurrences(of: "@", with: "_")
+            .replacingOccurrences(of: ".", with: "_")
+
+        let especialidades = (try? await specialties()) ?? MockData.especialidades
+        let especialidad = especialidades.first {
+            $0.name.caseInsensitiveCompare(ficha.specialtyName.trimmed) == .orderedSame
+        }
+        let specialtyId = especialidad?.id ?? ("esp_" + ficha.specialtyName
+            .foldedForSearch
+            .replacingOccurrences(of: " ", with: "_"))
+
+        let doctor = Doctor(id: id,
+                            fullName: ficha.fullName.trimmed,
+                            specialtyId: specialtyId,
+                            specialtyName: especialidad?.name ?? ficha.specialtyName.trimmed,
+                            bio: ficha.bio.trimmed,
+                            rating: 4.5,
+                            yearsExperience: ficha.yearsExperience,
+                            age: ficha.age,
+                            consultationFee: ficha.consultationFee,
+                            hospital: ficha.hospital.trimmed,
+                            email: ficha.email.trimmed,
+                            userId: "",       // queda sin reclamar a propósito
+                            phone: "")
+
+        // POST con id explícito; NO se escribe `userId`.
+        try await service.create("doctors", id: id, fields: FirestoreMappers.toDocument(doctor))
+        return doctor
+    }
+
+    func updateDoctorProfile(doctorId: String, phone: String,
+                             hospital: String, bio: String, fee: Double) async throws {
+        var campos: [String: FirestoreValue] = [
+            FirestoreMappers.Campos.phone: .string(phone.trimmed)
+        ]
+        if hospital.hasContent { campos[FirestoreMappers.Campos.hospital] = .string(hospital.trimmed) }
+        if bio.hasContent { campos[FirestoreMappers.Campos.bio] = .string(bio.trimmed) }
+        if fee > 0 { campos[FirestoreMappers.Campos.consultationFee] = .double(fee) }
+        // Nunca se envía `email`: la regla lo prohíbe al médico.
+        try await service.update("doctors", id: doctorId, fields: campos)
+    }
+}
+
+final class MockDoctorRepository: DoctorRepository, @unchecked Sendable {
+    private(set) var doctores: [Doctor] = MockData.doctores
+
+    func specialties() async throws -> [Specialty] { MockData.especialidades }
+
+    func doctors() async throws -> [Doctor] { doctores }
+
+    func doctors(specialtyId: String) async throws -> [Doctor] {
+        let id = specialtyId.trimmed
+        guard !id.isEmpty else { return doctores }
+        return doctores.filter { $0.specialtyId == id }
+    }
+
+    func doctor(id: String) async throws -> Doctor {
+        guard let d = doctores.first(where: { $0.id == id }) else {
+            throw APIError.firestore(status: 404, message: "NOT_FOUND")
+        }
+        return d
+    }
+
+    func availableSlots(doctorId: String) async throws -> [TimeSlot] {
+        MockData.slots(doctorId: doctorId)
+    }
+
+    func createDoctor(_ ficha: DoctorDraft) async throws -> Doctor {
+        let id = "doc_" + ficha.email.trimmed.lowercased()
+            .replacingOccurrences(of: "@", with: "_")
+            .replacingOccurrences(of: ".", with: "_")
+        let doctor = Doctor(id: id,
+                            fullName: ficha.fullName.trimmed,
+                            specialtyId: "esp_mock",
+                            specialtyName: ficha.specialtyName.trimmed,
+                            bio: ficha.bio.trimmed,
+                            rating: 4.5,
+                            yearsExperience: ficha.yearsExperience,
+                            age: ficha.age,
+                            consultationFee: ficha.consultationFee,
+                            hospital: ficha.hospital.trimmed,
+                            email: ficha.email.trimmed,
+                            userId: "",
+                            phone: "")
+        doctores.insert(doctor, at: 0)
+        return doctor
+    }
+
+    func updateDoctorProfile(doctorId: String, phone: String,
+                             hospital: String, bio: String, fee: Double) async throws {
+        guard let indice = doctores.firstIndex(where: { $0.id == doctorId }) else {
+            throw APIError.firestore(status: 403, message: "PERMISSION_DENIED")
+        }
+        doctores[indice].phone = phone.trimmed
+        if hospital.hasContent { doctores[indice].hospital = hospital.trimmed }
+        if bio.hasContent { doctores[indice].bio = bio.trimmed }
+        if fee > 0 { doctores[indice].consultationFee = fee }
+    }
+}
+
+// MARK: - Pacientes
+
+final class FirestorePatientRepository: PatientRepository, @unchecked Sendable {
+    private let service: FirestoreRestService
+    init(service: FirestoreRestService) { self.service = service }
+
+    func patient(id: String) async throws -> Patient? {
+        guard let doc = try await service.get("patients", id) else { return nil }
+        return FirestoreMappers.patient(from: doc)
+    }
+
+    /// Solo se escriben los campos con contenido (§11.3).
+    func savePatient(_ patient: Patient) async throws {
+        let campos = FirestoreMappers.toDocument(patient)
+        guard !campos.isEmpty else { return }
+        let actual = try await service.get("patients", patient.id)
+        if actual == nil {
+            try await service.create("patients", id: patient.id, fields: campos)
+        } else {
+            try await service.update("patients", id: patient.id, fields: campos)
+        }
+    }
+}
+
+final class MockPatientRepository: PatientRepository, @unchecked Sendable {
+    private var guardados: [String: Patient] = [:]
+
+    func patient(id: String) async throws -> Patient? { guardados[id] }
+
+    func savePatient(_ patient: Patient) async throws {
+        // Misma regla que en Firestore: no se guarda un expediente vacío.
+        if guardados[patient.id] == nil && patient.estaVacio { return }
+        guardados[patient.id] = patient
+    }
+}

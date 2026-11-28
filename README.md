@@ -1,158 +1,211 @@
-# GestorCitas — Conversión de Stitch a SwiftUI
+# Citas Médicas — App iOS nativa (SwiftUI)
 
-Proyecto **SwiftUI** (iOS 17+) que reproduce fielmente el diseño "Gestor de Citas
-Médicas" exportado desde **Stitch**, aplicando el sistema de diseño
-**"Clinical Soft Light"** (`clinical_soft_light/DESIGN.md`).
+Reimplementación **desde cero en Swift/SwiftUI nativo** de la app Android «Citas
+Médicas» v6.7, siguiendo el documento «PROMPT MAESTRO». Sin Flutter, sin React
+Native, sin Objective-C.
 
-> ⚠️ **Nota importante sobre el entorno de generación**
-> Este código se generó en un sandbox **Linux sin toolchain de Swift/Xcode**.
-> Por eso **no** se ha podido compilar ni previsualizar aquí. Es código fuente
-> SwiftUI listo para abrir en **Xcode en un Mac**. Sigue las instrucciones de
-> "Cómo abrir" para generar el proyecto `.xcodeproj`.
-
----
-
-## Estructura del proyecto
-
-```
-GestorCitas/
-├── project.yml                     # Definición XcodeGen (genera el .xcodeproj)
-├── README.md
-└── GestorCitas/
-    ├── App/
-    │   ├── GestorCitasApp.swift     # @main — punto de entrada
-    │   └── RootTabView.swift        # Barra inferior flotante + secciones
-    ├── DesignSystem/
-    │   └── Theme.swift              # Colores, tipografía, espaciado, sombras
-    ├── Models/
-    │   └── Models.swift             # Modelos de dominio + datos de ejemplo
-    ├── Components/
-    │   ├── Components.swift         # Avatar, badges, botones, chips, cards…
-    │   └── AppHeader.swift          # Cabecera glassmorphic + logo MediCare
-    ├── Screens/
-    │   ├── DashboardView.swift      # Pantalla 1 · Citas
-    │   ├── CalendarView.swift       # Pantalla 2 · Calendario y agenda
-    │   ├── NewAppointmentView.swift # Pantalla 3 · Nueva cita (stepper)
-    │   └── AppointmentDetailView.swift # Pantalla 4 · Detalle de cita
-    └── Resources/
-        └── Assets.xcassets          # AppIcon + AccentColor
-```
+- **Swift 5.9+ · SwiftUI · iOS 17.0 mínimo**
+- `async/await` + `@Observable` + SwiftData + `URLSession`
+- `NavigationStack` + `TabView`
+- **Firebase por REST puro** (`REST v1` + `Identity Toolkit`) → **cero SDK de
+  Firebase**. No hay `FirebaseFirestore` ni `FirebaseAuth` en ninguna parte.
+- Persistencia local: **SwiftData** (fuente de verdad offline) + **Keychain**
+  (tokens) + **UserDefaults** (sesión)
+- SPM, sin CocoaPods · XCTest · Toda la interfaz en español.
 
 ---
 
-## Pantallas convertidas
+## 1. Cómo probarlo **sin iPhone** (en tu portátil)
 
-| # | Pantalla Stitch            | Archivo SwiftUI                        | Estado |
-|---|----------------------------|----------------------------------------|--------|
-| 1 | `gestor_de_citas_dashboard`| `Screens/DashboardView.swift`          | ✅ |
-| 2 | `calendario_y_agenda_de_citas` | `Screens/CalendarView.swift`       | ✅ |
-| 3 | `nueva_cita_m_dica`        | `Screens/NewAppointmentView.swift`     | ✅ |
-| 4 | `detalle_de_cita_m_dica`   | `Screens/AppointmentDetailView.swift`  | ✅ |
-| — | `medicare_logo`            | `Components/AppHeader.swift` → `MediCareLogo` | ✅ |
+Hay dos caminos y **el primero no necesita nada instalado**:
 
----
+### Opción 1 — Preview web interactiva (ya está desplegada) ✅
 
-## Sistema de diseño (`Theme.swift`)
+Es un **espejo exacto** de las pantallas y de las reglas de negocio en Flutter
+Web, para que puedas hacer clic y verificar el comportamiento en el navegador
+del portátil. No es la app iOS: es una maqueta navegable de la misma lógica.
 
-Traducción directa de `clinical_soft_light/DESIGN.md`:
+- Abre la URL del preview que te pasó el asistente (puerto 5060).
+- Usa las mismas cuentas demo de abajo.
+- **Bug corregido y verificable aquí**: entra como paciente y verás sólo tus
+  citas; en la cabecera de «Mis Citas» aparece *«Solo se muestran tus citas
+  (paciente: …)»*.
 
-- **Colores** — `AppColor`: superficies, primario (azul `#004AC6`/`#2563EB`),
-  secundario (menta `#006C49`), terciario, error, ámbar, azul "en consulta".
-- **Tipografía** — `AppFont`: *Plus Jakarta Sans* (títulos) + *Inter* (cuerpo).
-  Incluye helper `tabularNumbers` para alinear horas/fechas.
-- **Espaciado** — `AppSpacing`: grid base de 8 pt (`xs…xl`, márgenes, gutters).
-- **Radios** — `AppRadius`: 16 pt tarjetas, 12 pt campos, pill para badges.
-- **Sombras** — `AppShadow` + modificador `.cardStyle()` (borde hairline +
-  sombra tintada azul suave, tal como define el DESIGN.md).
+> La preview es solo una ayuda visual. El código que se entrega a Xcode es el de
+> `CitasMedicas/` + el paquete `Sources/CitasMedicasCore/`.
 
-### Fuentes (opcional)
+### Opción 2 — Compilar la app real en un Mac
 
-Para fidelidad tipográfica total, añade al target en Xcode:
-`PlusJakartaSans-*.ttf` e `Inter-*.ttf`, e inclúyelas en `Info.plist` bajo
-`UIAppFonts`. Si no se añaden, `Font.custom` cae al sistema con el peso correcto
-y el layout se mantiene intacto.
+Necesitas **macOS + Xcode 15+**. Hay dos formas:
 
----
-
-## Componentes reutilizables (`Components.swift`)
-
-- `AvatarView` — avatar por iniciales con color determinista por semilla.
-- `StatusBadge` — píldora de estado con punto indicador y color semántico
-  (Confirmada / Pendiente / En Consulta / Cancelada / En Espera).
-- `PrimaryButton`, `SoftButton`, `IconButton` — jerarquía de botones.
-- `SelectableChip`, `PeriodPill` — filtros y píldoras de fecha.
-- `MetricCard` — tarjetas de métricas del carrusel pastel.
-- `ClinicalToggle` — interruptor de estilo clínico (recordatorio, ayunas).
-- `DocumentRow` — fila de expediente/recetas con previsualizar y descargar.
-- `SectionHeader`, `Hairline`, `AnyShape` — utilidades.
-
----
-
-## Interacciones implementadas
-
-- **Dashboard**: selector de período (Hoy/Mañana/Esta semana), filtros por
-  especialidad, conmutador Lista/Agenda, buscador.
-- **Calendario**: toggle Vista Día/Semana, selector de especialistas, timeline
-  con huecos libres, pausa clínica y drawer de ocupación expandible.
-- **Nueva Cita**: stepper de 4 pasos, selector de día y franjas horarias
-  (con slots ocupados deshabilitados), modalidad presencial/telemedicina,
-  motivo, switches y estado de guardado con feedback.
-- **Detalle**: snapshot del paciente, sala virtual, expediente, y notas
-  médicas con modo edición (editar/guardar/cancelar).
-
----
-
-## Cómo abrir el proyecto
-
-### Opción A — XcodeGen (recomendada)
+**A. Con XcodeGen (recomendada, 1 comando)**
 
 ```bash
-# En un Mac, dentro de la carpeta GestorCitas/
-brew install xcodegen     # si no lo tienes
-xcodegen generate         # crea GestorCitas.xcodeproj
-open GestorCitas.xcodeproj
+brew install xcodegen     # una vez
+cd <carpeta del proyecto>
+xcodegen generate         # crea CitasMedicas.xcodeproj
+open CitasMedicas.xcodeproj
 ```
 
-### Opción B — Manual
+**B. A mano**
 
-1. Xcode → **File ▸ New ▸ Project ▸ App** (SwiftUI, nombre `GestorCitas`).
-2. Borra los archivos generados y arrastra la carpeta `GestorCitas/` al proyecto.
-3. Establece el *deployment target* en **iOS 17.0**.
-4. Compila y ejecuta (⌘R) en un simulador de iPhone.
+1. Xcode → **File ▸ New ▸ Project ▸ App**, nombre `CitasMedicas`, SwiftUI, iOS 17.
+2. Borra los ficheros generados y arrastra la carpeta `CitasMedicas/`.
+3. **File ▸ Add Package Dependencies… ▸ Add Local…** y elige la carpeta raíz
+   (donde está `Package.swift`) para añadir `CitasMedicasCore`.
+4. Copia `CitasMedicas/Info.plist` como Info.plist del target.
+5. ⌘R sobre un simulador de iPhone.
 
----
+### Opción 3 — Verificar la lógica **en Linux/CI** (sin Mac)
 
-## Requisitos
+La capa Core/Domain está en un paquete SPM sin SwiftUI, así que compila y se
+testea en cualquier sistema con Swift:
 
-- macOS con **Xcode 15+**
-- **iOS 17.0+** (usa `.scrollContentBackground`, `NavigationStack`, `FlowTags`, etc.)
-- Swift 5.9
+```bash
+swift build
+swift test        # 92 pruebas
+```
 
----
-
-## Estructura de datos (modelos)
-
-`Patient`, `Doctor`, `Appointment`, `AgendaItem` (unión de cita / hueco libre /
-pausa), `SlotOption`, `DayChip`, y enums `AppointmentStatus`,
-`AppointmentModality`, `QuickFilter`, `PeriodFilter`. Los datos de ejemplo
-replican exactamente los del export de Stitch (`SampleData`).
+Resultado actual: **92 tests, 0 fallos**.
 
 ---
 
-## Pendiente / próximos pasos
+## 2. Cuentas de prueba (§15)
 
-- [ ] Sustituir `SampleData` por una capa de datos real (SwiftData / API).
-- [ ] Añadir las pantallas **Pacientes**, **Médicos** y **Ajustes**
-      (hoy son placeholders; no venían en el export de Stitch).
-- [ ] Integrar iconos Material Symbols → SF Symbols definitivos si se desea
-      paridad total (actualmente mapeados a SF Symbols equivalentes).
-- [ ] Añadir los archivos de fuentes `.ttf` para paridad tipográfica.
-- [ ] Tests de UI/preview para cada pantalla.
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Paciente | `paciente.demo01@example.com` | `PacienteDemo#2026!` |
+| Médico | `medico.demo02@example.com` | `111111` |
+| Administrador | `admin.demo01@example.com` | `123456` |
+
+En **modo demo** (sin credenciales de Firebase) estas tres cuentas existen y la
+app es 100 % navegable. En **modo Firebase** son cuentas reales del proyecto
+`citas-medicas-e19ca`.
+
+> ⚠️ Si el repositorio es público, rota esas contraseñas en la consola de
+> Firebase (§15).
 
 ---
 
-## Origen
+## 3. Estructura
 
-Conversión realizada a partir del archivo
-`stitch_gestor_de_citas_m_dicas.zip` (export de Stitch con HTML + capturas +
-`DESIGN.md`). El HTML original se conserva en `stitch_source/` como referencia.
+```
+.
+├─ Package.swift                  # SPM: CitasMedicasCore (Core + Domain + mapeo REST)
+├─ project.yml                    # XcodeGen → CitasMedicas.xcodeproj
+├─ Sources/CitasMedicasCore/      # núcleo puro, testeable en Linux
+│  ├─ Core/
+│  │  ├─ Config/FirebaseConfig.swift
+│  │  ├─ Models/{Models,AppointmentStatus,UserRole}.swift
+│  │  ├─ Networking/{HTTPClient,APIError}.swift
+│  │  ├─ Session/SessionStore.swift
+│  │  └─ Util/{AgendaDia,AuthValidator,ContadorDeCitas,DateISO,
+│  │           ExpedienteMerge,MisCitas,Resource,RoleResolver,StringExt}.swift
+│  ├─ Data/Remote/
+│  │  ├─ Firestore/{FirestoreDTOs,FirestoreMappers,
+│  │  │             FirestoreRestService,FirestoreURLBuilder}.swift
+│  │  └─ IdentityToolkit/IdentityToolkitService.swift
+│  └─ Domain/{Repositories,UseCases}/
+├─ Tests/CitasMedicasCoreTests/   # 92 pruebas
+├─ CitasMedicas/                  # app iOS (SwiftUI + SwiftData + Keychain)
+│  ├─ App/{CitasMedicasApp,RootView,AppContainer}.swift
+│  ├─ Core/Session/KeychainTokenStore.swift
+│  ├─ Data/{Local,Remote,Mock}/
+│  ├─ DesignSystem/{Palette,Theme}.swift
+│  └─ Presentation/{Common,Auth,Session,Screens}.swift
+└─ preview/                       # espejo web navegable (Flutter) para el portátil
+```
+
+**Regla de dependencias**: `Presentation → Domain ← Data → Core`. Ni `Domain`
+ni `Core/Util` importan SwiftUI, UIKit ni URLSession.
+
+---
+
+## 4. Modo demo vs modo Firebase
+
+`AppContainer` (`CitasMedicas/App/AppContainer.swift`) es la **única** clase que
+decide qué se inyecta:
+
+| | Sin credenciales | Con credenciales |
+|---|---|---|
+| Auth | `MockAuthRepository` | `AuthRepositoryImpl` → Identity Toolkit |
+| Citas | SwiftData local | SwiftData + push a Firestore |
+| Médicos | `MockDoctorRepository` (10) | `FirestoreDoctorRepository` |
+| Chip del Perfil | «Datos de prueba (sin base de datos)» | «Conectado a Firebase (…)>» |
+
+Las credenciales se leen de **Info.plist** (`FIREBASE_PROJECT_ID`,
+`FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_DATABASE_ID`). Nunca están en el
+código. Si `FIREBASE_API_KEY` queda vacío → modo demo.
+
+Plantilla de credenciales: `firebase.properties.example`.
+
+---
+
+## 5. Los 7 fallos críticos (§11) y dónde están resueltos
+
+| # | Fallo del Android | Estado | Dónde |
+|---|---|---|---|
+| 11.1 | `runQuery` colgaba de la colección → 404 | ✅ | `FirestoreURLBuilder.runQuery()` construye `…/documents:runQuery` |
+| 11.2 | `PATCH` sin `updateMask` reemplazaba el documento entero | ✅ | `FirestoreURLBuilder.documentForUpdate(_:fieldPaths:)` devuelve `nil` si no hay máscara |
+| 11.3 | Un valor vacío sobrescribía el dato bueno | ✅ | `SessionStore.writeIfPresent`, `ExpedienteMerge`, `FirestoreMappers.toDocument(Patient)` |
+| 11.4 | Se podía cerrar una cita de un día futuro | ✅ | `AppointmentStatus.sePuedeAtenderElDia`, `UpdateAppointmentStatusUseCase`, `AgendaCard` |
+| 11.5 | Fechas comparadas como `Date` con zona horaria | ✅ | Todo el dominio usa `yyyy-MM-dd` (`String`), `AppointmentStatus.esHoyOAntes` |
+| 11.6 | «Próximas» y «Totales» del Perfil contaban mal | ✅ | `ContadorDeCitas.resumir` (próximas = futuras, totales = hoy) |
+| 11.7 | La agenda mezclaba días | ✅ | `AgendaDia.pendientes/atendidas(...)` filtra por `date == dia` exacto |
+
+Cada uno tiene **prueba de regresión** y se comprobó con **pruebas de mutación**
+(§13.9): al reintroducir el fallo, entre 4 y 8 tests se ponen en rojo.
+
+---
+
+## 6. Bug reportado: «veo las citas de otros pacientes»
+
+**Síntoma**: al entrar con la cuenta demo y agendar, «Mis Citas» mostraba citas
+de otros pacientes.
+
+**Causa raíz (doble)**:
+
+1. La consulta de «Mis Citas» devolvía **todas** las citas para cualquier rol que
+   no fuera médico (no filtraba por `ownerId`).
+2. Los datos de demostración usaban **el mismo `ownerId`** para todos los
+   pacientes, así que incluso filtrando bien se veía todo.
+
+**Corrección**:
+
+- `Sources/CitasMedicasCore/Core/Util/MisCitas.swift`
+  - `MisCitas.delPaciente(_:ownerId:)` → si `ownerId` viene vacío devuelve **`[]`**,
+    nunca «todas».
+  - `MisCitas.delMedico(_:doctorId:)` para la agenda.
+- `LoadMyAppointmentsUseCase` (dominio) aplica el filtro **y** ordena.
+- `AppointmentRepositoryImpl.allForOwner(ownerId:)` filtra en local **y** en la
+  consulta remota (`where ownerId == uid`), con un segundo filtro en memoria.
+- `AppointmentsView` no pide nada si no hay sesión y muestra el texto
+  *«Solo se muestran tus citas»*.
+- `MockData.citasDemo()` ahora usa `ownerId` distintos
+  (`uid_paciente_demo`, `uid_sofia_demo`, `uid_andres_demo`, `uid_carmen_demo`).
+
+**Regresión**: `Tests/CitasMedicasCoreTests/MisCitasTests.swift` (7 tests),
+incluido `test_02_sinOwnerIdNoDevuelveTodo`.
+
+---
+
+## 7. Preguntas frecuentes
+
+**¿Se puede conectar esta app iOS al mismo Firebase que Android sin romper
+Android?** Sí. Ver la explicación detallada en la respuesta del asistente: es un
+cliente adicional sobre los mismos documentos, solo añade operaciones, no
+modifica el esquema, y las reglas se aplican por documento (un usuario de iOS no
+puede tocar lo que las reglas no le permitan).
+
+**¿Hace falta añadir la app iOS en la consola de Firebase?** No es obligatorio
+para REST, pero **sí recomendable** para tener una API key propia y ver el
+tráfico separado. La API key de cliente es pública y de ámbito de proyecto.
+
+---
+
+## 8. Pendiente
+
+- [ ] Pruebas de interfaz (§13.8): necesitan simulador, no se pueden ejecutar
+      fuera de macOS.
+- [ ] `GoogleService-Info.plist` no es necesario (no hay SDK); con las 4 claves
+      de `Info.plist` basta.

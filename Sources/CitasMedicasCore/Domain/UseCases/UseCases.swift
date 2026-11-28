@@ -328,3 +328,17 @@ public struct LoadProfileCountersUseCase: Sendable {
         return ContadorDeCitas.resumir(citas, hoy: hoy)
     }
 }
+
+// MARK: - §6.4 «Mis Citas» del paciente conectado
+
+public struct LoadMyAppointmentsUseCase: Sendable {
+    private let repository: AppointmentRepository
+    public init(repository: AppointmentRepository) { self.repository = repository }
+
+    /// Devuelve **solo** las citas de `ownerId`, orden fecha/hora descendente.
+    /// Si no hay sesión (`ownerId` vacío) devuelve vacío, nunca «todas».
+    public func call(ownerId: String) async throws -> [Appointment] {
+        let todas = try await repository.allForOwner(ownerId: ownerId)
+        return MisCitas.delPaciente(todas, ownerId: ownerId)
+    }
+}
