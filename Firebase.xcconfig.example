@@ -1,0 +1,31 @@
+# Firebase.xcconfig  →  copia este fichero y renómbralo
+#
+# El proyecto iOS habla con Firestore y con Identity Toolkit por REST.
+# NO se añade el SDK de Firebase (cero `FirebaseFirestore` / `FirebaseAuth`),
+# así que NO hacen falta ni `GoogleService-Info.plist` ni los pasos 3/4 de la
+# consola de Firebase (añadir SDK / añadir código de inicialización).
+#
+# ── Cómo obtener estos valores ─────────────────────────────────────────────
+# 1. Consola de Firebase → proyecto `citas-medicas-e19ca`
+#    → ⚙ Configuración del proyecto → pestaña «General»
+# 2. Baja hasta «Tus apps». Si ya está la app Android, pulsa
+#    «Añadir app» → iOS y registra:
+#        ID del paquete de Apple:  com.example.CitasMedicas
+#        Alias de la app:          Citas Médicas iOS
+#    (El ID de App Store déjalo vacío si no has publicado.)
+# 3. Los cuatro valores salen de ahí mismo:
+#        - el "ID de la app" con formato 1:1089054062710:ios:xxxxxxxxxxxx
+#        - la "apiKey"
+#        - el id del proyecto: citas-medicas-e19ca
+#
+# ── Seguridad ─────────────────────────────────────────────────────────────
+# La apiKey de cliente es PÚBLICA (va en el binario de cualquier app).
+# La seguridad real la ponen las REGLAS de Firestore, que ya están puestas
+# para la app Android y funcionan igual para iOS: cada usuario sólo puede
+# tocar sus propios documentos.
+# Este fichero está en .gitignore: NO se sube al repositorio.
+
+FIREBASE_PROJECT_ID   = citas-medicas-e19ca
+FIREBASE_API_KEY      = PEGA_AQUI_LA_API_KEY
+FIREBASE_APP_ID       = 1:1089054062710:ios:PEGA_AQUI_EL_RESTO
+FIREBASE_DATABASE_ID  = (default)

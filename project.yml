@@ -22,6 +22,14 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # ── Credenciales de Firebase (REST, sin SDK) ──────────────────────────
+    # Vacías a propósito ⇒ la app arranca en MODO DEMO y es navegable (§4).
+    # Rellénalas aquí, o mejor en Xcode ▸ Build Settings ▸ User-Defined, o
+    # descomenta `configFiles` abajo con tu Firebase.xcconfig (gitignored).
+    FIREBASE_PROJECT_ID: ""
+    FIREBASE_API_KEY: ""
+    FIREBASE_APP_ID: ""
+    FIREBASE_DATABASE_ID: "(default)"
 
 packages:
   CitasMedicasCore:
@@ -66,6 +74,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: NO
+    # Credenciales reales: copia Firebase.xcconfig.example → Firebase.xcconfig
+    # (está en .gitignore) y descomenta estas dos líneas:
+    # configFiles:
+    #   Debug: Firebase.xcconfig
+    #   Release: Firebase.xcconfig
 
   CitasMedicasTests:
     type: bundle.unit-test

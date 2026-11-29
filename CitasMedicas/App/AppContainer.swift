@@ -17,14 +17,25 @@ final class AppContainer {
 
     static let sharedIos: AppContainer = {
         // Las credenciales se leen de Info.plist (nunca del código, §4).
-        if let projectId = Bundle.main.infoDictionary?["FIREBASE_PROJECT_ID"] as? String,
-           let apiKey = Bundle.main.infoDictionary?["FIREBASE_API_KEY"] as? String,
-           !projectId.isEmpty, !apiKey.isEmpty {
+        func valor(_ clave: String) -> String {
+            let crudo = (Bundle.main.infoDictionary?[clave] as? String) ?? ""
+            let limpio = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Si el build setting no existe, Info.plist guarda el literal
+            // "$(FIREBASE_API_KEY)": eso NO es una credencial válida.
+            if limpio.contains("$(") { return "" }
+            return limpio
+        }
+
+        let projectId = valor("FIREBASE_PROJECT_ID")
+        let apiKey = valor("FIREBASE_API_KEY")
+        if !projectId.isEmpty, !apiKey.isEmpty {
             FirebaseConfig.configure(
                 projectId: projectId,
                 apiKey: apiKey,
-                appId: (Bundle.main.infoDictionary?["FIREBASE_APP_ID"] as? String) ?? "",
-                databaseId: (Bundle.main.infoDictionary?["FIREBASE_DATABASE_ID"] as? String) ?? "(default)"
+                appId: valor("FIREBASE_APP_ID"),
+                databaseId: valor("FIREBASE_DATABASE_ID").isEmpty
+                    ? "(default)"
+                    : valor("FIREBASE_DATABASE_ID")
             )
         }
         return AppContainer(container: PersistenceController.makeContainer())

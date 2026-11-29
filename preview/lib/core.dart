@@ -275,6 +275,29 @@ class Patient {
   });
 }
 
+// ─────────────────────────── §6.4 MisCitas (fix del bug) ───────────────────────────
+/// Espejo de `MisCitas.swift` del proyecto iOS.
+class MisCitas {
+  /// Solo las citas de ese paciente, orden fecha/hora descendente.
+  /// Si `ownerId` viene vacío devuelve **vacío**, nunca «todas».
+  static List<Appointment> delPaciente(List<Appointment> citas, String ownerId) {
+    final uid = ownerId.trim();
+    if (uid.isEmpty) return [];
+    final out = citas.where((c) => c.ownerId.trim() == uid).toList();
+    out.sort((a, b) => Appointment.comparar(b, a));
+    return out;
+  }
+
+  /// Citas de la agenda de un médico, orden ascendente.
+  static List<Appointment> delMedico(List<Appointment> citas, String doctorId) {
+    final did = doctorId.trim();
+    if (did.isEmpty) return [];
+    final out = citas.where((c) => c.doctorId.trim() == did).toList();
+    out.sort(Appointment.comparar);
+    return out;
+  }
+}
+
 // ─────────────────────────── §11.6 Contador ───────────────────────────
 class Resumen {
   final int proximas, deHoy;
