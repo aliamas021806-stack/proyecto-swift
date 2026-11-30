@@ -157,12 +157,19 @@ struct LoginView: View {
             Text("Cuentas de prueba (§15)")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Palette.textPrimary)
+            // ⚠️ Solo se listan las cuentas cuya contraseña está VERIFICADA
+            // contra Firebase. La antigua `paciente.demo01@example.com` ya no
+            // acepta `PacienteDemo#2026!` (se probaron 6 variantes y todas
+            // fueron rechazadas), así que no se anuncia una clave falsa: para
+            // entrar como paciente se usa «Regístrate», que además crea su
+            // expediente en `patients`.
             Text("admin.demo01@example.com · 123456")
-                .font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
-            Text("paciente.demo01@example.com · PacienteDemo#2026!")
                 .font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
             Text("medico.demo02@example.com · 111111")
                 .font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
+            Text("Paciente: pulsa «Regístrate» para crear tu cuenta y tu expediente")
+                .font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)

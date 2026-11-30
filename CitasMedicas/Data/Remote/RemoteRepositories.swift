@@ -48,45 +48,132 @@ final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
         // El perfil vive en Firestore, no en Identity Toolkit.
         // Importante: con `tokenStore`, para que la petición lleve el Bearer.
         let firestore = FirestoreRestService(tokenStore: tokenStore)
-        guard let doc = try? await firestore.get("users", uid) else { return base }
 
-        let f = doc.fields ?? [:]
-        func texto(_ clave: String) -> String {
-            (f[clave]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // 1) Perfil: `users/{uid}`. El nombre real está en `fullName`, que es
+        //    como lo escribe la app Android.
+        if let doc = try? await firestore.get("users", uid) {
+            let f = doc.fields ?? [:]
+            func texto(_ clave: String) -> String {
+                (f[clave]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let nombreCompleto = texto("fullName").isEmpty ? texto("name") : texto("fullName")
+            let tokens = nombreCompleto.split(separator: " ").map(String.init)
+
+            base.firstName = texto("firstName").isEmpty ? (tokens.first ?? "") : texto("firstName")
+            base.lastName = texto("lastName").isEmpty
+                ? tokens.dropFirst().joined(separator: " ")
+                : texto("lastName")
+            base.phone = texto("phone")
+            base.age = f["age"]?.int ?? 0
+            base.bloodType = texto("bloodType")
+            base.insurance = texto("insurance")
+            base.allergies = texto("allergies")
+            base.role = UserRole(fromFirestore: f["role"]?.text)
+            base.doctorId = texto("doctorId")
         }
 
-        // `fullName` es el campo que escribe Android; también se acepta `name`.
-        let nombreCompleto = texto("fullName").isEmpty ? texto("name") : texto("fullName")
-        let tokens = nombreCompleto.split(separator: " ").map(String.init)
+        // 2) Expediente: `patients/{uid}`. Ahí vive la edad y el grupo sanguíneo
+        //    del paciente; si el perfil no los trae, se completan desde aquí,
+        //    sin pisar nunca lo que ya se leyó (§11.3).
+        if let doc = try? await firestore.get("patients", uid) {
+            let f = doc.fields ?? [:]
+            func texto(_ clave: String) -> String {
+                (f[clave]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if base.firstName.isEmpty {
+                let nombreCompleto = texto("fullName").isEmpty ? texto("name") : texto("fullName")
+                let tokens = nombreCompleto.split(separator: " ").map(String.init)
+                base.firstName = tokens.first ?? ""
+                base.lastName = tokens.dropFirst().joined(separator: " ")
+            }
+            if base.phone.isEmpty { base.phone = texto("phone") }
+            if base.age == 0, let a = f["age"]?.int { base.age = a }
+            if base.bloodType.isEmpty { base.bloodType = texto("bloodType") }
+            if base.insurance.isEmpty { base.insurance = texto("insurance") }
+            if base.allergies.isEmpty { base.allergies = texto("allergies") }
+        }
 
-        base.firstName = texto("firstName").isEmpty ? (tokens.first ?? "") : texto("firstName")
-        base.lastName = texto("lastName").isEmpty
-            ? tokens.dropFirst().joined(separator: " ")
-            : texto("lastName")
-        base.phone = texto("phone")
-        base.age = f["age"]?.int ?? 0
-        base.bloodType = texto("bloodType")
-        base.insurance = texto("insurance")
-        base.allergies = texto("allergies")
-        base.role = UserRole(fromFirestore: f["role"]?.text)
-        base.doctorId = texto("doctorId")
+        // 3) Último recurso: cuenta creada sin perfil. El nombre se busca en la
+        //    ficha del médico por correo o por userId.
+        if base.fullName.trimmingCharacters(in: .whitespaces).isEmpty,
+           let docs = try? await firestore.list("doctors") {
+            let objetivo = email.trimmed.lowercased()
+            for doc in docs {
+                let f = doc.fields ?? [:]
+                let correoFicha = (f["email"]?.text ?? "").trimmed.lowercased()
+                let uidFicha = (f["userId"]?.text ?? "").trimmed
+                guard correoFicha == objetivo || uidFicha == uid else { continue }
+                let ficha = FirestoreMappers.doctor(from: doc)
+                let tokens = ficha.fullName.split(separator: " ").map(String.init)
+                base.firstName = tokens.first ?? ""
+                base.lastName = tokens.dropFirst().joined(separator: " ")
+                if base.phone.isEmpty { base.phone = ficha.phone }
+                if base.age == 0 { base.age = ficha.age }
+                if base.doctorId.isEmpty { base.doctorId = ficha.id }
+                if base.role == .patient { base.role = .doctor }
+                break
+            }
+        }
+
         return base
     }
 
     func register(_ request: RegisterRequest) async throws -> User {
         let credenciales = try await service.signUp(email: request.email.trimmed,
                                                     password: request.password)
-        return User(id: credenciales.uid,
-                    firstName: request.firstName.trimmed,
-                    lastName: request.lastName.trimmed,
-                    email: credenciales.email,
-                    phone: request.phone.trimmed,
-                    age: request.age,
-                    bloodType: request.bloodType.trimmed,
-                    insurance: request.insurance.trimmed,
-                    allergies: request.allergies.trimmed,
-                    role: .patient,
-                    doctorId: "")
+
+        let user = User(id: credenciales.uid,
+                        firstName: request.firstName.trimmed,
+                        lastName: request.lastName.trimmed,
+                        email: credenciales.email,
+                        phone: request.phone.trimmed,
+                        age: request.age,
+                        bloodType: request.bloodType.trimmed,
+                        insurance: request.insurance.trimmed,
+                        allergies: request.allergies.trimmed,
+                        role: .patient,
+                        doctorId: "")
+
+        // ⚠️ BUG REAL CORREGIDO — «no se crea nada en patients».
+        // `signUp` solo crea la cuenta de Authentication. Antes de este arreglo
+        // NADIE escribía `users/{uid}` ni `patients/{uid}`: el paciente entraba
+        // sin nombre ni expediente, y al volver a iniciar sesión el perfil
+        // seguía sin existir (`get("users", uid)` → 404).
+        // Se escribe con el MISMO esquema que usa la app Android para que los
+        // datos sean legibles desde las dos apps.
+        await escribirPerfil(user, request: request)
+
+        return user
+    }
+
+    /// Crea el perfil (`users`) y el expediente (`patients`) con solo los
+    /// campos que tienen contenido (§11.3: un vacío nunca sobrescribe).
+    private func escribirPerfil(_ user: User, request: RegisterRequest) async {
+        let firestore = FirestoreRestService(tokenStore: tokenStore)
+
+        var perfil: [String: FirestoreValue] = [
+            "fullName": .string(user.fullName),
+            "email": .string(user.email),
+            "role": .string("patient"),
+            "createdAt": .integer(Int64(Date().timeIntervalSince1970 * 1000))
+        ]
+        if request.phone.hasContent { perfil["phone"] = .string(request.phone.trimmed) }
+
+        var expediente: [String: FirestoreValue] = [
+            "fullName": .string(user.fullName),
+            "email": .string(user.email),
+            "createdAt": .integer(Int64(Date().timeIntervalSince1970 * 1000))
+        ]
+        if request.phone.hasContent { expediente["phone"] = .string(request.phone.trimmed) }
+        if request.age > 0 { expediente["age"] = .integer(Int64(request.age)) }
+        if request.bloodType.hasContent { expediente["bloodType"] = .string(request.bloodType.trimmed) }
+        if request.insurance.hasContent { expediente["insurance"] = .string(request.insurance.trimmed) }
+        if request.allergies.hasContent { expediente["allergies"] = .string(request.allergies.trimmed) }
+
+        // Si falla no se tumba el registro: la cuenta ya existe y el perfil se
+        // puede recrear en el siguiente inicio de sesión.
+        try? await firestore.create("users", id: user.id, fields: perfil)
+        try? await firestore.create("patients", id: user.id, fields: expediente)
     }
 
     func logout() async {

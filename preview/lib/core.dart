@@ -56,7 +56,20 @@ class DateISO {
   static String addDays(String base, int days) =>
       iso(parse(base).add(Duration(days: days)));
 
-  static const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  static const meses = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+  ];
   static const dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
   static String display(String v) {
@@ -85,7 +98,17 @@ class DateISO {
     return out;
   }
 
-  static const horas = ['08:00', '09:00', '10:00', '11:00', '12:00', '15:00', '16:00', '17:00', '18:00'];
+  static const horas = [
+    '08:00',
+    '09:00',
+    '10:00',
+    '11:00',
+    '12:00',
+    '15:00',
+    '16:00',
+    '17:00',
+    '18:00',
+  ];
 }
 
 // ─────────────────────────── Estado de cita (§3.2) ───────────────────────────
@@ -93,22 +116,28 @@ enum Status { confirmed, pending, cancelled, attended, noShow }
 
 extension StatusX on Status {
   String get raw => const {
-        Status.confirmed: 'Confirmed',
-        Status.pending: 'Pending',
-        Status.cancelled: 'Cancelled',
-        Status.attended: 'Attended',
-        Status.noShow: 'NoShow',
-      }[this]!;
+    Status.confirmed: 'Confirmed',
+    Status.pending: 'Pending',
+    Status.cancelled: 'Cancelled',
+    Status.attended: 'Attended',
+    Status.noShow: 'NoShow',
+  }[this]!;
 
   static Status from(String? v) {
-    final limpio = (v ?? '').replaceAll('_', '').replaceAll(' ', '').toLowerCase();
+    final limpio = (v ?? '')
+        .replaceAll('_', '')
+        .replaceAll(' ', '')
+        .toLowerCase();
     for (final s in Status.values) {
       if (s.raw.toLowerCase() == limpio) return s;
     }
     return Status.confirmed; // desconocido ⇒ neutro
   }
 
-  bool get esPendiente => this == Status.confirmed || this == Status.pending || this == Status.noShow;
+  bool get esPendiente =>
+      this == Status.confirmed ||
+      this == Status.pending ||
+      this == Status.noShow;
 
   String label({bool isFuture = false}) {
     if (this == Status.confirmed && isFuture) return 'Programada';
@@ -159,7 +188,11 @@ extension StatusX on Status {
 enum Role { patient, doctor, admin }
 
 extension RoleX on Role {
-  String get label => const {Role.patient: 'Paciente', Role.doctor: 'Médico', Role.admin: 'Administrador'}[this]!;
+  String get label => const {
+    Role.patient: 'Paciente',
+    Role.doctor: 'Médico',
+    Role.admin: 'Administrador',
+  }[this]!;
 }
 
 class Doctor {
@@ -187,7 +220,9 @@ class Doctor {
   /// §3.4 — Dr. / Dra. por la ÚLTIMA letra del primer nombre.
   String get displayName {
     final first = fullName.trim().split(' ').first;
-    return first.toLowerCase().endsWith('a') ? 'Dra. $fullName' : 'Dr. $fullName';
+    return first.toLowerCase().endsWith('a')
+        ? 'Dra. $fullName'
+        : 'Dr. $fullName';
   }
 
   String get initials {
@@ -202,13 +237,20 @@ class Doctor {
   bool get necesitaCompletarDatos => phone.trim().isEmpty;
   bool get isLinked => userId.trim().isNotEmpty;
   String get feeLabel => '\$${fee.round()}';
-  String get metadataLine => '⭐ ${rating.toStringAsFixed(1)} · $years años · $hospital';
+  String get metadataLine =>
+      '⭐ ${rating.toStringAsFixed(1)} · $years años · $hospital';
 }
 
 class Specialty {
   final String id, name, emoji, description;
   final int doctorCount;
-  const Specialty(this.id, this.name, this.emoji, this.description, this.doctorCount);
+  const Specialty(
+    this.id,
+    this.name,
+    this.emoji,
+    this.description,
+    this.doctorCount,
+  );
 }
 
 class Appointment {
@@ -234,21 +276,22 @@ class Appointment {
   });
 
   Appointment copyWith({Status? status}) => Appointment(
-        id: id,
-        ownerId: ownerId,
-        doctorId: doctorId,
-        doctorName: doctorName,
-        specialtyName: specialtyName,
-        patientName: patientName,
-        patientAge: patientAge,
-        date: date,
-        time: time,
-        status: status ?? this.status,
-        reason: reason,
-        createdAt: createdAt,
-      );
+    id: id,
+    ownerId: ownerId,
+    doctorId: doctorId,
+    doctorName: doctorName,
+    specialtyName: specialtyName,
+    patientName: patientName,
+    patientAge: patientAge,
+    date: date,
+    time: time,
+    status: status ?? this.status,
+    reason: reason,
+    createdAt: createdAt,
+  );
 
-  bool get sePuedeCancelar => status == Status.confirmed || status == Status.pending;
+  bool get sePuedeCancelar =>
+      status == Status.confirmed || status == Status.pending;
   bool esFutura(String hoy) => StatusX.esFutura(date, hoy);
 
   static int comparar(Appointment a, Appointment b) {
@@ -280,7 +323,10 @@ class Patient {
 class MisCitas {
   /// Solo las citas de ese paciente, orden fecha/hora descendente.
   /// Si `ownerId` viene vacío devuelve **vacío**, nunca «todas».
-  static List<Appointment> delPaciente(List<Appointment> citas, String ownerId) {
+  static List<Appointment> delPaciente(
+    List<Appointment> citas,
+    String ownerId,
+  ) {
     final uid = ownerId.trim();
     if (uid.isEmpty) return [];
     final out = citas.where((c) => c.ownerId.trim() == uid).toList();
@@ -324,44 +370,223 @@ Resumen contarCitas(List<Appointment>? citas, {String? hoy}) {
 // ─────────────────────────── §11.7 Agenda del día ───────────────────────────
 class AgendaDia {
   static List<Appointment> pendientes(List<Appointment> c, String dia) =>
-      c.where((a) => a.date == dia && a.status.esPendiente).toList()..sort(Appointment.comparar);
+      c.where((a) => a.date == dia && a.status.esPendiente).toList()
+        ..sort(Appointment.comparar);
 
   static List<Appointment> atendidas(List<Appointment> c, String dia) =>
-      c.where((a) => a.date == dia && a.status == Status.attended).toList()..sort(Appointment.comparar);
+      c.where((a) => a.date == dia && a.status == Status.attended).toList()
+        ..sort(Appointment.comparar);
 
   static List<Appointment> canceladas(List<Appointment> c, String dia) =>
-      c.where((a) => a.date == dia && a.status == Status.cancelled).toList()..sort(Appointment.comparar);
+      c.where((a) => a.date == dia && a.status == Status.cancelled).toList()
+        ..sort(Appointment.comparar);
 
-  static List<Appointment> enOtrasFechas(List<Appointment> c, String dia) => c
-      .where((a) => a.status.esPendiente && a.date.isNotEmpty && a.date != dia)
-      .toList()
-    ..sort(Appointment.comparar);
+  static List<Appointment> enOtrasFechas(List<Appointment> c, String dia) =>
+      c
+          .where(
+            (a) => a.status.esPendiente && a.date.isNotEmpty && a.date != dia,
+          )
+          .toList()
+        ..sort(Appointment.comparar);
 }
 
 // ─────────────────────────── §8 Datos de demostración ───────────────────────────
 const especialidades = [
-  Specialty('esp_01', 'Cardiología', '🫀', 'Diagnóstico y tratamiento de enfermedades del corazón', 3),
-  Specialty('esp_02', 'Pediatría', '🧒', 'Atención médica integral para niños y adolescentes', 2),
-  Specialty('esp_03', 'Dermatología', '🧴', 'Cuidado de la piel, cabello y uñas', 2),
-  Specialty('esp_04', 'Traumatología', '🦴', 'Lesiones del sistema músculo-esquelético', 2),
-  Specialty('esp_05', 'Neurología', '🧠', 'Trastornos del sistema nervioso central y periférico', 2),
-  Specialty('esp_06', 'Medicina General', '🩺', 'Atención primaria y consulta general', 3),
+  Specialty(
+    'esp_01',
+    'Cardiología',
+    '🫀',
+    'Diagnóstico y tratamiento de enfermedades del corazón',
+    3,
+  ),
+  Specialty(
+    'esp_02',
+    'Pediatría',
+    '🧒',
+    'Atención médica integral para niños y adolescentes',
+    2,
+  ),
+  Specialty(
+    'esp_03',
+    'Dermatología',
+    '🧴',
+    'Cuidado de la piel, cabello y uñas',
+    2,
+  ),
+  Specialty(
+    'esp_04',
+    'Traumatología',
+    '🦴',
+    'Lesiones del sistema músculo-esquelético',
+    2,
+  ),
+  Specialty(
+    'esp_05',
+    'Neurología',
+    '🧠',
+    'Trastornos del sistema nervioso central y periférico',
+    2,
+  ),
+  Specialty(
+    'esp_06',
+    'Medicina General',
+    '🩺',
+    'Atención primaria y consulta general',
+    3,
+  ),
   Specialty('esp_07', 'Ginecología', '🌸', 'Salud reproductiva y femenina', 2),
-  Specialty('esp_08', 'Oftalmología', '👁️', 'Cuidado de la visión y enfermedades oculares', 2),
+  Specialty(
+    'esp_08',
+    'Oftalmología',
+    '👁️',
+    'Cuidado de la visión y enfermedades oculares',
+    2,
+  ),
 ];
 
 List<Doctor> doctoresDemo() => [
-      Doctor(id: 'doc_01', fullName: 'Carlos Ramírez', specialtyId: 'esp_01', specialtyName: 'Cardiología', bio: 'Cardiólogo intervencionista con amplia experiencia en arritmias y prevención cardiovascular.', rating: 4.8, years: 15, age: 52, fee: 45, hospital: 'Hospital Central Vitalis', email: 'carlos.ramirez@example.com'),
-      Doctor(id: 'doc_02', fullName: 'María González', specialtyId: 'esp_02', specialtyName: 'Pediatría', bio: 'Pediatra dedicada al desarrollo infantil y vacunación. Paciente y cercana con los más pequeños.', rating: 4.9, years: 12, age: 44, fee: 35, hospital: 'Clínica Infantil Aurora', email: 'medico.demo02@example.com', phone: '+34 699 111 222'),
-      Doctor(id: 'doc_03', fullName: 'Andrea López', specialtyId: 'esp_03', specialtyName: 'Dermatología', bio: 'Especialista en dermatología clínica y estética, tratamiento del acné y cuidado del melanoma.', rating: 4.7, years: 10, age: 39, fee: 40, hospital: 'Centro DermaSalud', email: 'andrea.lopez@example.com'),
-      Doctor(id: 'doc_04', fullName: 'Javier Moreno', specialtyId: 'esp_04', specialtyName: 'Traumatología', bio: 'Traumatólogo especializado en lesiones deportivas y cirugía de rodilla.', rating: 4.6, years: 14, age: 47, fee: 50, hospital: 'Hospital Central Vitalis', email: 'javier.moreno@example.com'),
-      Doctor(id: 'doc_05', fullName: 'Lucía Fernández', specialtyId: 'esp_05', specialtyName: 'Neurología', bio: 'Neuróloga con enfoque en epilepsia, cefaleas y trastornos del movimiento.', rating: 4.9, years: 18, age: 55, fee: 55, hospital: 'Instituto NeuroVida', email: 'lucia.fernandez@example.com'),
-      Doctor(id: 'doc_06', fullName: 'Diego Torres', specialtyId: 'esp_06', specialtyName: 'Medicina General', bio: 'Médico general orientado a la prevención y seguimiento de enfermedades crónicas.', rating: 4.5, years: 8, age: 36, fee: 25, hospital: 'Centro Médico Familiar', email: 'diego.torres@example.com'),
-      Doctor(id: 'doc_07', fullName: 'Sofía Herrera', specialtyId: 'esp_07', specialtyName: 'Ginecología', bio: 'Ginecóloga y obstetra, control prenatal y salud reproductiva de la mujer.', rating: 4.8, years: 13, age: 45, fee: 42, hospital: 'Clínica Mujer & Vida', email: 'sofia.herrera@example.com'),
-      Doctor(id: 'doc_08', fullName: 'Pablo Castro', specialtyId: 'esp_08', specialtyName: 'Oftalmología', bio: 'Oftalmólogo especializado en cataratas, glaucoma y cirugía refractiva láser.', rating: 4.7, years: 16, age: 49, fee: 48, hospital: 'Instituto Ocular Visio', email: 'pablo.castro@example.com'),
-      Doctor(id: 'doc_09', fullName: 'Elena Ruiz', specialtyId: 'esp_01', specialtyName: 'Cardiología', bio: 'Cardióloga clínica enfocada en hipertensión y rehabilitación cardíaca.', rating: 4.6, years: 9, age: 38, fee: 43, hospital: 'Hospital del Corazón', email: 'elena.ruiz@example.com'),
-      Doctor(id: 'doc_10', fullName: 'Miguel Ángel Díaz', specialtyId: 'esp_06', specialtyName: 'Medicina General', bio: 'Medicina general y urgencias, atención rápida y diagnóstico oportuno.', rating: 4.4, years: 6, age: 34, fee: 22, hospital: 'Centro Médico Familiar', email: 'miguel.diaz@example.com'),
-    ];
+  Doctor(
+    id: 'doc_01',
+    fullName: 'Carlos Ramírez',
+    specialtyId: 'esp_01',
+    specialtyName: 'Cardiología',
+    bio:
+        'Cardiólogo intervencionista con amplia experiencia en arritmias y prevención cardiovascular.',
+    rating: 4.8,
+    years: 15,
+    age: 52,
+    fee: 45,
+    hospital: 'Hospital Central Vitalis',
+    email: 'carlos.ramirez@example.com',
+  ),
+  Doctor(
+    id: 'doc_02',
+    fullName: 'María González',
+    specialtyId: 'esp_02',
+    specialtyName: 'Pediatría',
+    bio:
+        'Pediatra dedicada al desarrollo infantil y vacunación. Paciente y cercana con los más pequeños.',
+    rating: 4.9,
+    years: 12,
+    age: 44,
+    fee: 35,
+    hospital: 'Clínica Infantil Aurora',
+    email: 'medico.demo02@example.com',
+    phone: '+34 699 111 222',
+  ),
+  Doctor(
+    id: 'doc_03',
+    fullName: 'Andrea López',
+    specialtyId: 'esp_03',
+    specialtyName: 'Dermatología',
+    bio:
+        'Especialista en dermatología clínica y estética, tratamiento del acné y cuidado del melanoma.',
+    rating: 4.7,
+    years: 10,
+    age: 39,
+    fee: 40,
+    hospital: 'Centro DermaSalud',
+    email: 'andrea.lopez@example.com',
+  ),
+  Doctor(
+    id: 'doc_04',
+    fullName: 'Javier Moreno',
+    specialtyId: 'esp_04',
+    specialtyName: 'Traumatología',
+    bio:
+        'Traumatólogo especializado en lesiones deportivas y cirugía de rodilla.',
+    rating: 4.6,
+    years: 14,
+    age: 47,
+    fee: 50,
+    hospital: 'Hospital Central Vitalis',
+    email: 'javier.moreno@example.com',
+  ),
+  Doctor(
+    id: 'doc_05',
+    fullName: 'Lucía Fernández',
+    specialtyId: 'esp_05',
+    specialtyName: 'Neurología',
+    bio:
+        'Neuróloga con enfoque en epilepsia, cefaleas y trastornos del movimiento.',
+    rating: 4.9,
+    years: 18,
+    age: 55,
+    fee: 55,
+    hospital: 'Instituto NeuroVida',
+    email: 'lucia.fernandez@example.com',
+  ),
+  Doctor(
+    id: 'doc_06',
+    fullName: 'Diego Torres',
+    specialtyId: 'esp_06',
+    specialtyName: 'Medicina General',
+    bio:
+        'Médico general orientado a la prevención y seguimiento de enfermedades crónicas.',
+    rating: 4.5,
+    years: 8,
+    age: 36,
+    fee: 25,
+    hospital: 'Centro Médico Familiar',
+    email: 'diego.torres@example.com',
+  ),
+  Doctor(
+    id: 'doc_07',
+    fullName: 'Sofía Herrera',
+    specialtyId: 'esp_07',
+    specialtyName: 'Ginecología',
+    bio:
+        'Ginecóloga y obstetra, control prenatal y salud reproductiva de la mujer.',
+    rating: 4.8,
+    years: 13,
+    age: 45,
+    fee: 42,
+    hospital: 'Clínica Mujer & Vida',
+    email: 'sofia.herrera@example.com',
+  ),
+  Doctor(
+    id: 'doc_08',
+    fullName: 'Pablo Castro',
+    specialtyId: 'esp_08',
+    specialtyName: 'Oftalmología',
+    bio:
+        'Oftalmólogo especializado en cataratas, glaucoma y cirugía refractiva láser.',
+    rating: 4.7,
+    years: 16,
+    age: 49,
+    fee: 48,
+    hospital: 'Instituto Ocular Visio',
+    email: 'pablo.castro@example.com',
+  ),
+  Doctor(
+    id: 'doc_09',
+    fullName: 'Elena Ruiz',
+    specialtyId: 'esp_01',
+    specialtyName: 'Cardiología',
+    bio:
+        'Cardióloga clínica enfocada en hipertensión y rehabilitación cardíaca.',
+    rating: 4.6,
+    years: 9,
+    age: 38,
+    fee: 43,
+    hospital: 'Hospital del Corazón',
+    email: 'elena.ruiz@example.com',
+  ),
+  Doctor(
+    id: 'doc_10',
+    fullName: 'Miguel Ángel Díaz',
+    specialtyId: 'esp_06',
+    specialtyName: 'Medicina General',
+    bio:
+        'Medicina general y urgencias, atención rápida y diagnóstico oportuno.',
+    rating: 4.4,
+    years: 6,
+    age: 34,
+    fee: 22,
+    hospital: 'Centro Médico Familiar',
+    email: 'miguel.diaz@example.com',
+  ),
+];
 
 /// §8.4 — Slots deterministas: sin 13:00 ni 14:00, domingos cerrados.
 List<({String date, String time, bool available})> slotsDe(String doctorId) {
@@ -370,7 +595,11 @@ List<({String date, String time, bool available})> slotsDe(String doctorId) {
     final fecha = DateISO.addDays(DateISO.hoy(), day);
     if (DateISO.esDomingo(fecha)) continue;
     for (var i = 0; i < DateISO.horas.length; i++) {
-      out.add((date: fecha, time: DateISO.horas[i], available: (day * 7 + i) % 4 != 0));
+      out.add((
+        date: fecha,
+        time: DateISO.horas[i],
+        available: (day * 7 + i) % 4 != 0,
+      ));
     }
   }
   return out;

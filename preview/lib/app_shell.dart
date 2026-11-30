@@ -14,7 +14,13 @@ class DeviceSpec {
   final String nombre;
   final double ancho, alto, radio;
   final bool isla;
-  const DeviceSpec(this.nombre, this.ancho, this.alto, this.radio, {this.isla = true});
+  const DeviceSpec(
+    this.nombre,
+    this.ancho,
+    this.alto,
+    this.radio, {
+    this.isla = true,
+  });
 }
 
 const dispositivos = <DeviceSpec>[
@@ -44,7 +50,10 @@ class PreviewApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: P.primary),
         fontFamily: 'Roboto',
       ),
-      home: DesktopShell(rolInicial: rolInicial, pestanaInicial: pestanaInicial),
+      home: DesktopShell(
+        rolInicial: rolInicial,
+        pestanaInicial: pestanaInicial,
+      ),
     );
   }
 }
@@ -117,8 +126,10 @@ class _DesktopShellState extends State<DesktopShell> {
               onPressed: () => _abrirDiagnostico(context),
               backgroundColor: P.primary,
               icon: const Icon(Icons.fact_check_outlined, color: Colors.white),
-              label: Text('Diagnóstico (${ejecutarDiagnostico(Demo.i).fallos} fallos)',
-                  style: const TextStyle(color: Colors.white)),
+              label: Text(
+                'Diagnóstico (${ejecutarDiagnostico(Demo.i).fallos} fallos)',
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
           );
         }
@@ -165,9 +176,15 @@ class _DesktopShellState extends State<DesktopShell> {
   }
 
   // ── Barra de herramientas de arriba ──
-  Widget _barraSuperior(DeviceSpec spec, {required bool compacta, required bool lado}) {
+  Widget _barraSuperior(
+    DeviceSpec spec, {
+    required bool compacta,
+    required bool lado,
+  }) {
     final diag = ejecutarDiagnostico(Demo.i);
-    final colorEstado = diag.todoBien ? const Color(0xFF25D0A8) : const Color(0xFFD64545);
+    final colorEstado = diag.todoBien
+        ? const Color(0xFF25D0A8)
+        : const Color(0xFFD64545);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -179,28 +196,39 @@ class _DesktopShellState extends State<DesktopShell> {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: P.primary,
-                borderRadius: BorderRadius.circular(8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: P.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 20),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Citas Médicas · iOS',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                Text('Simulador del proyecto SwiftUI',
-                    style: TextStyle(color: Color(0xFF8A97A0), fontSize: 11)),
-              ],
-            ),
-          ]),
+              const SizedBox(width: 10),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Citas Médicas · iOS',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    'Simulador del proyecto SwiftUI',
+                    style: TextStyle(color: Color(0xFF8A97A0), fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          ),
           const SizedBox(width: 8),
           // Selector de dispositivo
           Container(
@@ -218,7 +246,10 @@ class _DesktopShellState extends State<DesktopShell> {
                 iconEnabledColor: const Color(0xFF8A97A0),
                 items: [
                   for (var i = 0; i < dispositivos.length; i++)
-                    DropdownMenuItem(value: i, child: Text(dispositivos[i].nombre)),
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(dispositivos[i].nombre),
+                    ),
                 ],
                 onChanged: (v) => setState(() => dispositivo = v ?? 0),
               ),
@@ -235,15 +266,25 @@ class _DesktopShellState extends State<DesktopShell> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: colorEstado.withValues(alpha: 0.55)),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(diag.todoBien ? Icons.verified : Icons.error_outline,
-                    color: colorEstado, size: 15),
-                const SizedBox(width: 6),
-                Text(
-                  '${diag.ok}/${diag.total} reglas OK · ${diag.fallos} fallos',
-                  style: TextStyle(color: colorEstado, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-              ]),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    diag.todoBien ? Icons.verified : Icons.error_outline,
+                    color: colorEstado,
+                    size: 15,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${diag.ok}/${diag.total} reglas OK · ${diag.fallos} fallos',
+                    style: TextStyle(
+                      color: colorEstado,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           // Cambio rápido de rol (solo en modo local: en Firebase cada cuenta
@@ -252,17 +293,21 @@ class _DesktopShellState extends State<DesktopShell> {
             for (final r in Role.values)
               TextButton(
                 onPressed: () => Demo.i.entrarComo(r),
-              style: TextButton.styleFrom(
-                foregroundColor: Demo.i.role == r && Demo.i.logueado
-                    ? const Color(0xFF25D0A8)
-                    : const Color(0xFF8A97A0),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                style: TextButton.styleFrom(
+                  foregroundColor: Demo.i.role == r && Demo.i.logueado
+                      ? const Color(0xFF25D0A8)
+                      : const Color(0xFF8A97A0),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  r == Role.patient
+                      ? 'Paciente'
+                      : (r == Role.doctor ? 'Médico' : 'Admin'),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
-              child: Text(r == Role.patient ? 'Paciente' : (r == Role.doctor ? 'Médico' : 'Admin'),
-                  style: const TextStyle(fontSize: 12)),
-            ),
           TextButton(
             onPressed: () async {
               if (Demo.i.live) {
@@ -283,15 +328,19 @@ class _DesktopShellState extends State<DesktopShell> {
               minimumSize: const Size(0, 32),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(Demo.i.live ? 'Recargar Firebase' : 'Reiniciar demo',
-                style: const TextStyle(fontSize: 12)),
+            child: Text(
+              Demo.i.live ? 'Recargar Firebase' : 'Reiniciar demo',
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
           if (lado)
             IconButton(
               tooltip: verPanel ? 'Ocultar diagnóstico' : 'Ver diagnóstico',
               onPressed: () => setState(() => verPanel = !verPanel),
-              icon: Icon(verPanel ? Icons.chevron_right : Icons.chevron_left,
-                  color: const Color(0xFF8A97A0)),
+              icon: Icon(
+                verPanel ? Icons.chevron_right : Icons.chevron_left,
+                color: const Color(0xFF8A97A0),
+              ),
             ),
         ],
       ),
@@ -326,7 +375,11 @@ class _DesktopShellState extends State<DesktopShell> {
         borderRadius: BorderRadius.circular(spec.radio + bisel),
         border: Border.all(color: const Color(0xFF2A3945), width: 1.5),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 40, offset: const Offset(0, 18)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.55),
+            blurRadius: 40,
+            offset: const Offset(0, 18),
+          ),
         ],
       ),
       child: ClipRRect(
@@ -348,10 +401,7 @@ class _DesktopShellState extends State<DesktopShell> {
                     ),
                     viewPadding: EdgeInsets.only(top: spec.isla ? 54 : 24),
                   ),
-                  child: Material(
-                    color: P.background,
-                    child: child,
-                  ),
+                  child: Material(color: P.background, child: child),
                 ),
               ),
               // Barra de estado falsa
@@ -390,7 +440,9 @@ class _DesktopShellState extends State<DesktopShell> {
                       height: 20,
                       decoration: const BoxDecoration(
                         color: Color(0xFF05080A),
-                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -430,11 +482,20 @@ class _DesktopShellState extends State<DesktopShell> {
       ),
       child: Row(
         children: [
-          Text('$hh:$mm',
-              style: const TextStyle(
-                  color: Color(0xFF12232E), fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(
+            '$hh:$mm',
+            style: const TextStyle(
+              color: Color(0xFF12232E),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const Spacer(),
-          const Icon(Icons.signal_cellular_alt, size: 14, color: Color(0xFF12232E)),
+          const Icon(
+            Icons.signal_cellular_alt,
+            size: 14,
+            color: Color(0xFF12232E),
+          ),
           const SizedBox(width: 5),
           const Icon(Icons.wifi, size: 14, color: Color(0xFF12232E)),
           const SizedBox(width: 5),
@@ -455,8 +516,9 @@ class _AppDentroDelMarco extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Navigator(
-      onGenerateRoute: (_) =>
-          MaterialPageRoute(builder: (_) => AppContent(pestanaInicial: pestanaInicial)),
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => AppContent(pestanaInicial: pestanaInicial),
+      ),
     );
   }
 }
@@ -487,9 +549,17 @@ class _AppContentState extends State<AppContent> {
           if (role == Role.patient)
             (label: 'Doctores', icon: Icons.search, page: const DoctorsView()),
           if (role == Role.patient)
-            (label: 'Mis Citas', icon: Icons.calendar_today, page: const AppointmentsView()),
+            (
+              label: 'Mis Citas',
+              icon: Icons.calendar_today,
+              page: const AppointmentsView(),
+            ),
           if (role == Role.doctor)
-            (label: 'Mi Agenda', icon: Icons.calendar_month, page: const AgendaView()),
+            (
+              label: 'Mi Agenda',
+              icon: Icons.calendar_month,
+              page: const AgendaView(),
+            ),
           if (role == Role.admin)
             (label: 'Médicos', icon: Icons.person_add, page: const AdminView()),
           (label: 'Perfil', icon: Icons.person, page: const ProfileView()),
@@ -542,7 +612,11 @@ class _AppContentState extends State<AppContent> {
 class DiagnosticoPanel extends StatelessWidget {
   final Diagnostico diag;
   final VoidCallback onRecargar;
-  const DiagnosticoPanel({super.key, required this.diag, required this.onRecargar});
+  const DiagnosticoPanel({
+    super.key,
+    required this.diag,
+    required this.onRecargar,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -550,7 +624,9 @@ class DiagnosticoPanel extends StatelessWidget {
     for (final c in diag.chequeos) {
       porSeccion.putIfAbsent(c.seccion, () => []).add(c);
     }
-    final color = diag.todoBien ? const Color(0xFF25D0A8) : const Color(0xFFD64545);
+    final color = diag.todoBien
+        ? const Color(0xFF25D0A8)
+        : const Color(0xFFD64545);
 
     return Container(
       decoration: BoxDecoration(
@@ -566,7 +642,11 @@ class DiagnosticoPanel extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
             child: Row(
               children: [
-                Icon(diag.todoBien ? Icons.verified : Icons.error_outline, color: color, size: 20),
+                Icon(
+                  diag.todoBien ? Icons.verified : Icons.error_outline,
+                  color: color,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -576,18 +656,31 @@ class DiagnosticoPanel extends StatelessWidget {
                         diag.todoBien
                             ? 'Sin fallos: ${diag.ok} de ${diag.total} reglas cumplen'
                             : '${diag.fallos} regla(s) con fallo de ${diag.total}',
-                        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(
+                          color: color,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                       const SizedBox(height: 2),
-                      Text('Ejecutado sobre los datos vivos · hoy ${diag.hoy}',
-                          style: const TextStyle(color: Color(0xFF8A97A0), fontSize: 11)),
+                      Text(
+                        'Ejecutado sobre los datos vivos · hoy ${diag.hoy}',
+                        style: const TextStyle(
+                          color: Color(0xFF8A97A0),
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: onRecargar,
                   tooltip: 'Volver a ejecutar',
-                  icon: const Icon(Icons.refresh, color: Color(0xFF8A97A0), size: 19),
+                  icon: const Icon(
+                    Icons.refresh,
+                    color: Color(0xFF8A97A0),
+                    size: 19,
+                  ),
                 ),
               ],
             ),
@@ -612,12 +705,15 @@ class DiagnosticoPanel extends StatelessWidget {
                 for (final entrada in porSeccion.entries) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-                    child: Text(entrada.key.toUpperCase(),
-                        style: const TextStyle(
-                            color: Color(0xFF6F8794),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.9)),
+                    child: Text(
+                      entrada.key.toUpperCase(),
+                      style: const TextStyle(
+                        color: Color(0xFF6F8794),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
                   ),
                   for (final c in entrada.value) _fila(c),
                 ],
@@ -632,15 +728,25 @@ class DiagnosticoPanel extends StatelessWidget {
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Qué estás viendo',
-                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                      Text(
+                        'Qué estás viendo',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       SizedBox(height: 6),
                       Text(
                         'Este simulador replica en Dart las pantallas y las reglas del proyecto iOS '
                         '(CitasMedicas/ + CitasMedicasCore). No es la app SwiftUI compilada: en Linux '
                         'no hay SwiftUI. Si una regla falla aquí, falla igual en Swift, porque las dos '
                         'implementaciones usan la misma lógica y los mismos datos.',
-                        style: TextStyle(color: Color(0xFF9FB0BB), fontSize: 11, height: 1.45),
+                        style: TextStyle(
+                          color: Color(0xFF9FB0BB),
+                          fontSize: 11,
+                          height: 1.45,
+                        ),
                       ),
                     ],
                   ),
@@ -681,12 +787,23 @@ class DiagnosticoPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.titulo,
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  c.titulo,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(c.detalle,
-                    style: const TextStyle(color: Color(0xFF9FB0BB), fontSize: 11, height: 1.35)),
+                Text(
+                  c.detalle,
+                  style: const TextStyle(
+                    color: Color(0xFF9FB0BB),
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
               ],
             ),
           ),

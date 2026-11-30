@@ -29,7 +29,8 @@ class FirebaseApi {
   static const String databaseId = '(default)';
 
   /// `(default)` es el nombre canónico de la base por defecto (§11.1).
-  static String get _db => databaseId.trim().isEmpty ? '(default)' : databaseId.trim();
+  static String get _db =>
+      databaseId.trim().isEmpty ? '(default)' : databaseId.trim();
 
   static String get _base =>
       'https://firestore.googleapis.com/v1/projects/$projectId/databases/$_db/documents';
@@ -50,7 +51,8 @@ class FirebaseApi {
 
   bool get haySesion => (idToken ?? '').isNotEmpty;
   bool get _caducado =>
-      _expira != null && DateTime.now().isAfter(_expira!.subtract(const Duration(minutes: 2)));
+      _expira != null &&
+      DateTime.now().isAfter(_expira!.subtract(const Duration(minutes: 2)));
 
   Future<String?> _token() async {
     if (!haySesion) return null;
@@ -65,7 +67,10 @@ class FirebaseApi {
       final r = await http.post(
         Uri.parse('https://securetoken.googleapis.com/v1/token?key=$apiKey'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {'grant_type': 'refresh_token', 'refresh_token': refreshToken ?? ''},
+        body: {
+          'grant_type': 'refresh_token',
+          'refresh_token': refreshToken ?? '',
+        },
       );
       if (r.statusCode != 200) return;
       final j = jsonDecode(r.body) as Map<String, dynamic>;
@@ -89,7 +94,8 @@ class FirebaseApi {
       }
     } catch (_) {}
     if (status == 401) return 'Sesión no válida o caducada.';
-    if (status == 403) return 'Las reglas de Firestore deniegan esta operación.';
+    if (status == 403)
+      return 'Las reglas de Firestore deniegan esta operación.';
     if (status == 404) return 'No encontrado.';
     return 'Error HTTP $status.';
   }
@@ -98,9 +104,15 @@ class FirebaseApi {
   /// §5.1 — `accounts:signInWithPassword`.
   Future<Map<String, dynamic>> signIn(String correo, String clave) async {
     final r = await http.post(
-      Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$apiKey'),
+      Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$apiKey',
+      ),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': correo.trim(), 'password': clave, 'returnSecureToken': true}),
+      body: jsonEncode({
+        'email': correo.trim(),
+        'password': clave,
+        'returnSecureToken': true,
+      }),
     );
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     if (r.statusCode != 200) {
@@ -119,9 +131,15 @@ class FirebaseApi {
   /// §5.2 — `accounts:signUp` (solo pacientes desde la app).
   Future<Map<String, dynamic>> signUp(String correo, String clave) async {
     final r = await http.post(
-      Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$apiKey'),
+      Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$apiKey',
+      ),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': correo.trim(), 'password': clave, 'returnSecureToken': true}),
+      body: jsonEncode({
+        'email': correo.trim(),
+        'password': clave,
+        'returnSecureToken': true,
+      }),
     );
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     if (r.statusCode != 200) {
@@ -138,15 +156,21 @@ class FirebaseApi {
 
   static String _traducirAuth(String crudo) {
     final m = crudo.toUpperCase();
-    if (m.contains('EMAIL_NOT_FOUND')) return 'No existe ninguna cuenta con ese correo.';
-    if (m.contains('INVALID_PASSWORD') || m.contains('INVALID_LOGIN_CREDENTIALS')) {
+    if (m.contains('EMAIL_NOT_FOUND'))
+      return 'No existe ninguna cuenta con ese correo.';
+    if (m.contains('INVALID_PASSWORD') ||
+        m.contains('INVALID_LOGIN_CREDENTIALS')) {
       return 'La contraseña no es correcta.';
     }
-    if (m.contains('INVALID_EMAIL')) return 'El correo no tiene un formato válido.';
+    if (m.contains('INVALID_EMAIL'))
+      return 'El correo no tiene un formato válido.';
     if (m.contains('USER_DISABLED')) return 'Esta cuenta está deshabilitada.';
-    if (m.contains('EMAIL_EXISTS')) return 'Ya existe una cuenta con ese correo.';
-    if (m.contains('WEAK_PASSWORD')) return 'La contraseña es demasiado débil (mínimo 6).';
-    if (m.contains('TOO_MANY_ATTEMPTS')) return 'Demasiados intentos. Espera un momento.';
+    if (m.contains('EMAIL_EXISTS'))
+      return 'Ya existe una cuenta con ese correo.';
+    if (m.contains('WEAK_PASSWORD'))
+      return 'La contraseña es demasiado débil (mínimo 6).';
+    if (m.contains('TOO_MANY_ATTEMPTS'))
+      return 'Demasiados intentos. Espera un momento.';
     return crudo;
   }
 
@@ -170,10 +194,16 @@ class FirebaseApi {
   /// Lee un documento concreto. Devuelve `null` si no existe (404).
   Future<Map<String, dynamic>?> getDoc(String coleccion, String id) async {
     final h = await _headers();
-    final r = await http.get(Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'), headers: h);
+    final r = await http.get(
+      Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'),
+      headers: h,
+    );
     if (r.statusCode == 404) return null;
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     return _plano(j);
@@ -181,8 +211,16 @@ class FirebaseApi {
 
   /// `runQuery` sin filtro, con límite. Ojo: para colecciones con reglas por
   /// usuario esto da 403; se usa solo en `doctors`/`specialties`.
-  Future<List<Map<String, dynamic>>> list(String coleccion, {int limite = 100}) async {
-    return _runQuery(coleccion, filtroCampo: null, filtroValor: null, limite: limite);
+  Future<List<Map<String, dynamic>>> list(
+    String coleccion, {
+    int limite = 100,
+  }) async {
+    return _runQuery(
+      coleccion,
+      filtroCampo: null,
+      filtroValor: null,
+      limite: limite,
+    );
   }
 
   /// §11.1 + §10.5 — **un solo** `where`, sin `orderBy` (evita índices).
@@ -192,7 +230,12 @@ class FirebaseApi {
     required String valor,
     int limite = 100,
   }) async {
-    return _runQuery(coleccion, filtroCampo: campo, filtroValor: valor, limite: limite);
+    return _runQuery(
+      coleccion,
+      filtroCampo: campo,
+      filtroValor: valor,
+      limite: limite,
+    );
   }
 
   Future<List<Map<String, dynamic>>> _runQuery(
@@ -229,7 +272,10 @@ class FirebaseApi {
 
     if (r.statusCode == 404) return [];
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
 
     final lista = jsonDecode(r.body) as List<dynamic>;
@@ -244,7 +290,11 @@ class FirebaseApi {
 
   // ─────────────────────── Escritura ───────────────────────
   /// Crea o **reemplaza** un documento con un id conocido.
-  Future<void> setDoc(String coleccion, String id, Map<String, dynamic> campos) async {
+  Future<void> setDoc(
+    String coleccion,
+    String id,
+    Map<String, dynamic> campos,
+  ) async {
     final h = await _headers();
     final r = await http.patch(
       Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'),
@@ -252,7 +302,10 @@ class FirebaseApi {
       body: jsonEncode({'fields': _aFirestore(campos)}),
     );
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
   }
 
@@ -265,14 +318,21 @@ class FirebaseApi {
       body: jsonEncode({'fields': _aFirestore(campos)}),
     );
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     return '${j['name']}'.split('/').last;
   }
 
   /// §11.2 + §11.3 — solo los campos presentes, y nunca un vacío encima de algo.
-  Future<void> patch(String coleccion, String id, Map<String, dynamic> campos) async {
+  Future<void> patch(
+    String coleccion,
+    String id,
+    Map<String, dynamic> campos,
+  ) async {
     final limpios = <String, dynamic>{};
     campos.forEach((k, v) {
       if (v == null) return;
@@ -288,15 +348,24 @@ class FirebaseApi {
       body: jsonEncode({'fields': _aFirestore(limpios)}),
     );
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
   }
 
   Future<void> deleteDoc(String coleccion, String id) async {
     final h = await _headers();
-    final r = await http.delete(Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'), headers: h);
+    final r = await http.delete(
+      Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'),
+      headers: h,
+    );
     if (r.statusCode != 200) {
-      throw FirebaseError(mensajeDe(r.body, r.statusCode), status: r.statusCode);
+      throw FirebaseError(
+        mensajeDe(r.body, r.statusCode),
+        status: r.statusCode,
+      );
     }
   }
 

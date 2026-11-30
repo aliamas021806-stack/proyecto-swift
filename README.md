@@ -89,13 +89,30 @@ públicos. El workflow ya está escrito: `.github/workflows/ios.yml`.
 
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Paciente | `paciente.demo01@example.com` | `PacienteDemo#2026!` |
 | Médico | `medico.demo02@example.com` | `111111` |
 | Administrador | `admin.demo01@example.com` | `123456` |
+| Paciente | *(crear con «Regístrate»)* | — |
 
-En **modo demo** (sin credenciales de Firebase) estas tres cuentas existen y la
-app es 100 % navegable. En **modo Firebase** son cuentas reales del proyecto
+En **modo demo** (sin credenciales de Firebase) estas cuentas existen y la app es
+100 % navegable. En **modo Firebase** son cuentas reales del proyecto
 `citas-medicas-e19ca`.
+
+> ⚠️ **La cuenta `paciente.demo01@example.com` ya no usa `PacienteDemo#2026!`.**
+> Se verificaron seis variantes de contraseña contra Identity Toolkit y todas
+> fueron rechazadas (`INVALID_LOGIN_CREDENTIALS`), así que la clave del §15
+> original ya no es válida y no se puede restablecer sin el Admin SDK. Para
+> entrar como paciente se usa **«Regístrate»** en la pantalla de login: crea la
+> cuenta en Authentication **y** su expediente en `patients/{uid}`.
+>
+> Los datos del proyecto son **compartidos con la app Android** y se leen igual
+> desde cualquiera de las dos: `users/{uid}`, `patients/{uid}`,
+> `appointments/{id}`, `doctors/{id}`, `specialties/{id}`.
+>
+> Documentos actuales: `patients` solo contiene
+> `i0carqDkc3WG2Q6eKrHYuWBlBTr1` (Sofia Campos) y
+> `ixqRJh7j93bwFCgUCm1noxHGZFA2` **no existe** — es el uid de Fernanda, que
+> nunca llegó a escribir su expediente porque el registro solo creaba la cuenta
+> de Authentication (bug corregido en `RemoteRepositories.register`).
 
 > ⚠️ Si el repositorio es público, rota esas contraseñas en la consola de
 > Firebase (§15).

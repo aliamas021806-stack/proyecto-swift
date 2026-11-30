@@ -217,7 +217,8 @@ class Demo extends ChangeNotifier {
       for (final d in docs) {
         final em = '${d['email'] ?? ''}'.trim().toLowerCase();
         final uId = '${d['userId'] ?? ''}'.trim();
-        if ((em.isNotEmpty && em == email.toLowerCase()) || (uId.isNotEmpty && uId == uid)) {
+        if ((em.isNotEmpty && em == email.toLowerCase()) ||
+            (uId.isNotEmpty && uId == uid)) {
           doctorId = '${d['id']}';
           return;
         }
@@ -256,8 +257,16 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       final docs = role == Role.doctor
-          ? await FirebaseApi.i.query('appointments', campo: 'doctorId', valor: doctorId)
-          : await FirebaseApi.i.query('appointments', campo: 'ownerId', valor: uid);
+          ? await FirebaseApi.i.query(
+              'appointments',
+              campo: 'doctorId',
+              valor: doctorId,
+            )
+          : await FirebaseApi.i.query(
+              'appointments',
+              campo: 'ownerId',
+              valor: uid,
+            );
       final lista = docs.map(FirestoreMappers.appointment).toList();
       citas
         ..clear()
@@ -293,7 +302,9 @@ class Demo extends ChangeNotifier {
           if (kDebugMode) debugPrint('Médico omitido ${d['id']}: $e');
         }
       }
-      lista.sort((a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
+      lista.sort(
+        (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
+      );
       doctores = lista;
     } on FirebaseError catch (e) {
       errorDoctores = 'No se pudieron cargar los médicos: ${e.mensaje}';
@@ -458,7 +469,11 @@ class Demo extends ChangeNotifier {
 
     if (!live) {
       citas[i] = cita.copyWith(status: nuevo);
-      avisar(nuevo == Status.attended ? 'Cita marcada como atendida' : 'Registrado: no acudió');
+      avisar(
+        nuevo == Status.attended
+            ? 'Cita marcada como atendida'
+            : 'Registrado: no acudió',
+      );
       notifyListeners();
       return;
     }
@@ -468,7 +483,11 @@ class Demo extends ChangeNotifier {
     try {
       await FirebaseApi.i.patch('appointments', id, {'status': nuevo.raw});
       citas[i] = cita.copyWith(status: nuevo);
-      avisar(nuevo == Status.attended ? 'Atendida y guardada' : 'Guardado: no acudió');
+      avisar(
+        nuevo == Status.attended
+            ? 'Atendida y guardada'
+            : 'Guardado: no acudió',
+      );
     } on FirebaseError catch (e) {
       avisar('No se pudo actualizar: ${e.mensaje}');
     } catch (e) {
@@ -553,13 +572,22 @@ class Demo extends ChangeNotifier {
   }
 
   // ─────────────────────── Registro de paciente ───────────────────────
+  /// §1 paso 1 — crea la cuenta en Firebase **y su expediente**.
+  /// El error típico era crear solo la cuenta: al no pedir los datos en el
+  /// login, `patients/{uid}` nunca se creaba y el paciente salía sin nombre.
   Future<bool> registrar(
     String nom,
     String apes,
     String correo,
     int ed,
-    String clave,
-  ) async {
+    String clave, {
+    String telefono = '',
+    String bloodType = '',
+    String insurance = '',
+    String allergies = '',
+  }) async {
+    final completo = '$nom $apes'.trim().replaceAll(RegExp(r'\s+'), ' ');
+
     if (!live) {
       role = Role.patient;
       logueado = true;
@@ -567,37 +595,59 @@ class Demo extends ChangeNotifier {
       apellidos = apes.trim();
       email = correo.trim().isEmpty ? 'nuevo@example.com' : correo.trim();
       edad = ed;
+      this.telefono = telefono.trim();
+      grupoSanguineo = bloodType.trim();
+      aseguradora = insurance.trim();
+      alergias = allergies.trim();
       uid = 'uid_${DateTime.now().millisecondsSinceEpoch}';
       doctorId = '';
       avisar('Cuenta creada (modo local)');
       notifyListeners();
       return true;
     }
+
     cargando = true;
+    error = null;
     notifyListeners();
     try {
-      await FirebaseApi.i.signUp(correo, clave);
+      // 1) Cuenta en Firebase Authentication.
+      await FirebaseApi.i.signUp(correo.trim(), clave);
       final u = FirebaseApi.i.uid!;
       uid = u;
-      email = correo.trim();
+      email = correo.trim().toLowerCase();
       nombre = nom.trim();
       apellidos = apes.trim();
       edad = ed;
+      this.telefono = telefono.trim();
+      grupoSanguineo = bloodType.trim();
+      aseguradora = insurance.trim();
+      alergias = allergies.trim();
       role = Role.patient;
-      // §5.2 — se crea el perfil y el expediente, sin escribir vacíos (§11.3).
+      doctorId = '';
+
+      // 2) Perfil: users/{uid} — solo lo que tiene contenido (§11.3).
       await FirebaseApi.i.setDoc('users', u, {
-        'fullName': '$nom $apes'.trim(),
+        'fullName': completo,
         'email': email,
         'role': 'patient',
         'createdAt': DateTime.now().millisecondsSinceEpoch,
+        if (telefono.trim().isNotEmpty) 'phone': telefono.trim(),
       });
+
+      // 3) Expediente: patients/{uid} — aquí van los datos clínicos.
       await FirebaseApi.i.setDoc('patients', u, {
-        'fullName': '$nom $apes'.trim(),
+        'fullName': completo,
         'email': email,
-        'age': ed,
+        if (ed > 0) 'age': ed,
+        if (telefono.trim().isNotEmpty) 'phone': telefono.trim(),
+        if (bloodType.trim().isNotEmpty) 'bloodType': bloodType.trim(),
+        if (insurance.trim().isNotEmpty) 'insurance': insurance.trim(),
+        if (allergies.trim().isNotEmpty) 'allergies': allergies.trim(),
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
       });
+
       logueado = true;
-      avisar('Cuenta creada en Firebase');
+      avisar('Cuenta creada. Ya puedes agendar tu primera cita');
       await Future.wait([cargarDoctores(), recargarCitas()]);
       return true;
     } on FirebaseError catch (e) {
@@ -640,13 +690,95 @@ class Demo extends ChangeNotifier {
     citas
       ..clear()
       ..addAll([
-        Appointment(id: 'c1', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: ayer, time: '16:00', status: Status.cancelled, reason: 'Revisión'),
-        Appointment(id: 'c2', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: manana, time: '16:00', status: Status.confirmed, reason: 'Control'),
-        Appointment(id: 'c3', ownerId: 'uid_paciente_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '09:00', status: Status.confirmed, reason: 'Dolor de cabeza'),
-        Appointment(id: 'c4', ownerId: 'uid_andres_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Andrés Molina', patientAge: 47, date: hoy, time: '10:00', status: Status.attended),
-        Appointment(id: 'c5', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '12:00', status: Status.noShow),
-        Appointment(id: 'c6', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: manana, time: '10:00', status: Status.confirmed, reason: 'Chequeo'),
-        Appointment(id: 'c7', ownerId: 'uid_carmen_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Carmen Delgado', patientAge: 29, date: manana, time: '11:00', status: Status.confirmed, reason: 'Control'),
+        Appointment(
+          id: 'c1',
+          ownerId: 'uid_sofia_demo',
+          doctorId: 'doc_02',
+          doctorName: 'María González',
+          specialtyName: 'Pediatría',
+          patientName: 'Sofía Campos',
+          patientAge: 34,
+          date: ayer,
+          time: '16:00',
+          status: Status.cancelled,
+          reason: 'Revisión',
+        ),
+        Appointment(
+          id: 'c2',
+          ownerId: 'uid_sofia_demo',
+          doctorId: 'doc_02',
+          doctorName: 'María González',
+          specialtyName: 'Pediatría',
+          patientName: 'Sofía Campos',
+          patientAge: 34,
+          date: manana,
+          time: '16:00',
+          status: Status.confirmed,
+          reason: 'Control',
+        ),
+        Appointment(
+          id: 'c3',
+          ownerId: 'uid_paciente_demo',
+          doctorId: 'doc_02',
+          doctorName: 'María González',
+          specialtyName: 'Pediatría',
+          patientName: 'Laura Jiménez',
+          patientAge: 34,
+          date: hoy,
+          time: '09:00',
+          status: Status.confirmed,
+          reason: 'Dolor de cabeza',
+        ),
+        Appointment(
+          id: 'c4',
+          ownerId: 'uid_andres_demo',
+          doctorId: 'doc_02',
+          doctorName: 'María González',
+          specialtyName: 'Pediatría',
+          patientName: 'Andrés Molina',
+          patientAge: 47,
+          date: hoy,
+          time: '10:00',
+          status: Status.attended,
+        ),
+        Appointment(
+          id: 'c5',
+          ownerId: 'uid_paciente_demo',
+          doctorId: 'doc_01',
+          doctorName: 'Carlos Ramírez',
+          specialtyName: 'Cardiología',
+          patientName: 'Laura Jiménez',
+          patientAge: 34,
+          date: hoy,
+          time: '12:00',
+          status: Status.noShow,
+        ),
+        Appointment(
+          id: 'c6',
+          ownerId: 'uid_paciente_demo',
+          doctorId: 'doc_01',
+          doctorName: 'Carlos Ramírez',
+          specialtyName: 'Cardiología',
+          patientName: 'Laura Jiménez',
+          patientAge: 34,
+          date: manana,
+          time: '10:00',
+          status: Status.confirmed,
+          reason: 'Chequeo',
+        ),
+        Appointment(
+          id: 'c7',
+          ownerId: 'uid_carmen_demo',
+          doctorId: 'doc_01',
+          doctorName: 'Carlos Ramírez',
+          specialtyName: 'Cardiología',
+          patientName: 'Carmen Delgado',
+          patientAge: 29,
+          date: manana,
+          time: '11:00',
+          status: Status.confirmed,
+          reason: 'Control',
+        ),
       ]);
     doctores = doctoresDemo();
   }
@@ -660,19 +792,22 @@ class Demo extends ChangeNotifier {
     role = r;
     logueado = true;
     if (r == Role.doctor) {
-      nombre = 'María'; apellidos = 'González';
+      nombre = 'María';
+      apellidos = 'González';
       email = 'medico.demo02@example.com';
       uid = 'alpg2mHdixT481hWSM15aD50YGq1';
       doctorId = 'doc_02';
       edad = 44;
     } else if (r == Role.admin) {
-      nombre = 'Admin'; apellidos = 'Demo';
+      nombre = 'Admin';
+      apellidos = 'Demo';
       email = 'admin.demo01@example.com';
       uid = 'uid_admin_demo';
       doctorId = '';
       edad = 40;
     } else {
-      nombre = 'Laura'; apellidos = 'Jiménez';
+      nombre = 'Laura';
+      apellidos = 'Jiménez';
       email = 'paciente.demo01@example.com';
       uid = 'uid_paciente_demo';
       doctorId = '';

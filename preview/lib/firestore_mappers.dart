@@ -53,9 +53,13 @@ class FirestoreMappers {
       specialtyName: specialtyName.isEmpty ? 'Medicina General' : specialtyName,
       bio: _s(f, 'bio'),
       rating: _d(f, 'rating'),
-      years: _i(f, 'yearsExperience') == 0 ? _i(f, 'years') : _i(f, 'yearsExperience'),
+      years: _i(f, 'yearsExperience') == 0
+          ? _i(f, 'years')
+          : _i(f, 'yearsExperience'),
       age: _i(f, 'age'),
-      fee: _d(f, 'consultationFee') == 0 ? _d(f, 'fee') : _d(f, 'consultationFee'),
+      fee: _d(f, 'consultationFee') == 0
+          ? _d(f, 'fee')
+          : _d(f, 'consultationFee'),
       hospital: _s(f, 'hospital'),
       email: _s(f, 'email'),
       userId: _s(f, 'userId'),
@@ -82,7 +86,9 @@ class FirestoreMappers {
       doctorId: _s(f, 'doctorId'),
       doctorName: _s(f, 'doctorName'),
       specialtyName: _s(f, 'specialtyName'),
-      patientName: _s(f, 'patientName').isEmpty ? 'Paciente' : _s(f, 'patientName'),
+      patientName: _s(f, 'patientName').isEmpty
+          ? 'Paciente'
+          : _s(f, 'patientName'),
       patientAge: _i(f, 'patientAge'),
       // §11.5 — la fecha SIEMPRE viaja como texto yyyy-MM-dd.
       date: _fechaISO(_s(f, 'date')),
@@ -111,8 +117,11 @@ class FirestoreMappers {
     String role,
     String doctorId,
     int createdAt,
-  }) usuario(Map<String, dynamic> f) {
-    final completo = _s(f, 'fullName').isEmpty ? _s(f, 'name') : _s(f, 'fullName');
+  })
+  usuario(Map<String, dynamic> f) {
+    final completo = _s(f, 'fullName').isEmpty
+        ? _s(f, 'name')
+        : _s(f, 'fullName');
     var rol = _s(f, 'role').toLowerCase();
     // Si el rol no está en el perfil, no se inventa: queda vacío.
     if (rol == 'medico' || rol == 'médico') rol = 'doctor';
@@ -129,19 +138,23 @@ class FirestoreMappers {
 
   /// Un expediente de `patients/{uid}`.
   static Patient paciente(Map<String, dynamic> f) => Patient(
-        id: _s(f, 'id'),
-        fullName: _s(f, 'fullName').isEmpty ? _s(f, 'name') : _s(f, 'fullName'),
-        email: _s(f, 'email'),
-        phone: _s(f, 'phone'),
-        age: _i(f, 'age'),
-        bloodType: _s(f, 'bloodType'),
-        insurance: _s(f, 'insurance'),
-        allergies: _s(f, 'allergies'),
-      );
+    id: _s(f, 'id'),
+    fullName: _s(f, 'fullName').isEmpty ? _s(f, 'name') : _s(f, 'fullName'),
+    email: _s(f, 'email'),
+    phone: _s(f, 'phone'),
+    age: _i(f, 'age'),
+    bloodType: _s(f, 'bloodType'),
+    insurance: _s(f, 'insurance'),
+    allergies: _s(f, 'allergies'),
+  );
 
   /// Reparte «Nombre Apellido1 Apellido2» en nombre + apellidos.
   static ({String nombre, String apellidos}) partir(String completo) {
-    final t = completo.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final t = completo
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
     if (t.isEmpty) return (nombre: '', apellidos: '');
     if (t.length == 1) return (nombre: t.first, apellidos: '');
     return (nombre: t.first, apellidos: t.skip(1).join(' '));
