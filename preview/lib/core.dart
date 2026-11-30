@@ -196,10 +196,15 @@ extension RoleX on Role {
 }
 
 class Doctor {
-  final String id, fullName, specialtyId, specialtyName, bio, hospital, email;
-  final double rating, fee;
+  final String id, fullName, specialtyId, specialtyName, email;
+  final double rating;
   final int years, age;
-  String userId, phone;
+
+  /// Mutable a propósito: son los datos que el propio médico completa o
+  /// actualiza desde «Editar mis datos profesionales» (§6.7). `fullName` y
+  /// `email` siguen siendo `final` porque los fija el administrador.
+  String userId, phone, bio, hospital;
+  double fee;
 
   Doctor({
     required this.id,

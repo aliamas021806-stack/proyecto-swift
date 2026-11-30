@@ -204,6 +204,38 @@ void main() {
       expect(r.proximas, 0);
       expect(r.total, 0);
     });
+
+    // El médico puede rellenar su ficha: esos datos son mutables a propósito.
+    test('la ficha del médico se puede completar después del alta', () {
+      final ficha = Doctor(
+        id: 'doc_x',
+        fullName: 'Dra. Ana Suárez',
+        specialtyId: 'esp_06',
+        specialtyName: 'Medicina General',
+        bio: '',
+        rating: 0,
+        years: 0,
+        age: 0,
+        fee: 0,
+        hospital: '',
+        email: 'ana@example.com',
+      );
+      // El administrador la creó sin teléfono ⇒ falta completarla.
+      expect(ficha.necesitaCompletarDatos, isTrue);
+      expect(ficha.phone, isEmpty);
+
+      // Lo que hace la hoja de edición:
+      ficha
+        ..phone = '999888777'
+        ..hospital = 'Clínica Norte'
+        ..bio = 'Medicina general'
+        ..fee = 50;
+
+      expect(ficha.necesitaCompletarDatos, isFalse);
+      expect(ficha.phone, '999888777');
+      expect(ficha.hospital, 'Clínica Norte');
+      expect(ficha.fee, 50);
+    });
   });
 
   group('§7.1 Chips', () {

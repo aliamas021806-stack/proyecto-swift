@@ -2213,8 +2213,26 @@ class ProfileView extends StatelessWidget {
                         const SizedBox(height: 10),
                         _boton(
                           'Editar mis datos profesionales',
-                          () => Demo.i.avisar('Ficha actualizada'),
+                          () async {
+                            if (ficha == null) {
+                              Demo.i.avisar(
+                                'Tu cuenta todavía no está vinculada a una ficha',
+                              );
+                              return;
+                            }
+                            final guardado = await showModalBottomSheet<bool>(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => _HojaFichaMedico(ficha: ficha!),
+                            );
+                            if (guardado == true) {
+                              Demo.i.avisar('Ficha actualizada');
+                            }
+                          },
                           primary: false,
+                          // El botón siempre responde; si no hay ficha lo dice.
+                          enabled: true,
                         ),
                       ],
                     ),
@@ -2285,4 +2303,174 @@ class ProfileView extends StatelessWidget {
       ],
     ),
   );
+}
+
+// ─────────────── §6.7 Hoja «Editar mis datos profesionales» ───────────────
+//
+// Antes el botón solo llamaba a `Demo.i.avisar('Ficha actualizada')`: no abría
+// nada y no guardaba nada, así que parecía «no responder». Ahora abre esta hoja,
+// escribe en `doctors/{id}` con `updateMask` y refresca la ficha.
+class _HojaFichaMedico extends StatefulWidget {
+  final Doctor ficha;
+  const _HojaFichaMedico({required this.ficha});
+
+  @override
+  State<_HojaFichaMedico> createState() => _HojaFichaMedicoState();
+}
+
+class _HojaFichaMedicoState extends State<_HojaFichaMedico> {
+  late final TextEditingController tel;
+  late final TextEditingController hosp;
+  late final TextEditingController bio;
+  late final TextEditingController tarifa;
+  bool guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    tel = TextEditingController(text: widget.ficha.phone);
+    hosp = TextEditingController(text: widget.ficha.hospital);
+    bio = TextEditingController(text: widget.ficha.bio);
+    tarifa = TextEditingController(
+      text: widget.ficha.fee > 0 ? widget.ficha.fee.round().toString() : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    tel.dispose();
+    hosp.dispose();
+    bio.dispose();
+    tarifa.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final faltan = widget.ficha.necesitaCompletarDatos;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Editar mis datos profesionales',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: P.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      icon: const Icon(Icons.close, color: P.textSecondary),
+                      tooltip: 'Cerrar',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  faltan
+                      ? 'El administrador dio de alta tu ficha con tu nombre, '
+                          'correo y especialidad. Completa el resto: los '
+                          'pacientes lo verán en tu perfil.'
+                      : 'Estos datos los ven los pacientes cuando agendan '
+                          'contigo.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: P.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: tel,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Teléfono del consultorio',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: hosp,
+                  decoration: const InputDecoration(
+                    labelText: 'Hospital o clínica',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: bio,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Reseña profesional (opcional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: tarifa,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Tarifa de consulta (opcional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (Demo.i.error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    Demo.i.error!,
+                    style: const TextStyle(fontSize: 12, color: P.error),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                _boton(
+                  guardando ? 'Guardando…' : 'Guardar mi ficha',
+                  () async {
+                    if (tel.text.trim().isEmpty) {
+                      setState(() {});
+                      Demo.i.avisar('Escribe un teléfono de contacto');
+                      return;
+                    }
+                    setState(() => guardando = true);
+                    final ok = await Demo.i.guardarFichaMedico(
+                      fichaId: widget.ficha.id,
+                      telefonoNuevo: tel.text,
+                      hospitalNuevo: hosp.text,
+                      bioNueva: bio.text,
+                      tarifaNueva: double.tryParse(
+                            tarifa.text.replaceAll(',', '.'),
+                          ) ??
+                          0,
+                    );
+                    if (!context.mounted) return;
+                    setState(() => guardando = false);
+                    if (ok) Navigator.of(context).pop(true);
+                  },
+                  enabled: !guardando,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

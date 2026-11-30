@@ -481,6 +481,97 @@ class Demo extends ChangeNotifier {
     avisar(m);
   }
 
+  // ─────────────── Ficha profesional del médico (§6.7) ───────────────
+  /// Lo que el médico puede editar de su propia ficha.
+  ///
+  /// Las reglas del proyecto lo permiten con `PATCH …?updateMask=…` (comprobado
+  /// en vivo: 200 en teléfono, hospital, reseña y tarifa). `email` y `fullName`
+  /// los fija el administrador, así que no se tocan desde aquí.
+  Future<bool> guardarFichaMedico({
+    required String fichaId,
+    required String telefonoNuevo,
+    required String hospitalNuevo,
+    required String bioNueva,
+    required double tarifaNueva,
+  }) async {
+    if (fichaId.trim().isEmpty) {
+      avisar('Tu cuenta no está vinculada a ninguna ficha de médico');
+      return false;
+    }
+    error = null;
+
+    if (!live) {
+      final i = doctores.indexWhere((d) => d.id == fichaId);
+      if (i < 0) {
+        error = 'No encontramos tu ficha';
+        notifyListeners();
+        return false;
+      }
+      doctores[i]
+        ..phone = telefonoNuevo.trim()
+        ..hospital = hospitalNuevo.trim()
+        ..bio = bioNueva.trim();
+      if (tarifaNueva > 0) doctores[i].fee = tarifaNueva;
+      telefono = telefonoNuevo.trim();
+      avisar('Ficha actualizada');
+      notifyListeners();
+      return true;
+    }
+
+    cargando = true;
+    notifyListeners();
+    try {
+      // Solo los campos que traen contenido: §11.3 (nunca vaciar lo que ya hay).
+      final campos = <String, dynamic>{
+        if (telefonoNuevo.trim().isNotEmpty) 'phone': telefonoNuevo.trim(),
+        if (hospitalNuevo.trim().isNotEmpty) 'hospital': hospitalNuevo.trim(),
+        if (bioNueva.trim().isNotEmpty) 'bio': bioNueva.trim(),
+        if (tarifaNueva > 0) 'consultationFee': tarifaNueva,
+      };
+      if (campos.isEmpty) {
+        cargando = false;
+        notifyListeners();
+        avisar('No hay cambios que guardar');
+        return true;
+      }
+      await FirebaseApi.i.patch('doctors', fichaId, campos);
+
+      // Reflejo inmediato en memoria, sin esperar la recarga.
+      final i = doctores.indexWhere((d) => d.id == fichaId);
+      if (i >= 0) {
+        doctores[i]
+          ..phone = telefonoNuevo.trim().isEmpty
+              ? doctores[i].phone
+              : telefonoNuevo.trim()
+          ..hospital = hospitalNuevo.trim().isEmpty
+              ? doctores[i].hospital
+              : hospitalNuevo.trim()
+          ..bio = bioNueva.trim().isEmpty ? doctores[i].bio : bioNueva.trim();
+        if (tarifaNueva > 0) doctores[i].fee = tarifaNueva;
+      }
+      if (telefonoNuevo.trim().isNotEmpty) telefono = telefonoNuevo.trim();
+
+      cargando = false;
+      notifyListeners();
+      avisar('Ficha actualizada');
+      await cargarDoctores();
+      return true;
+    } on FirebaseError catch (e) {
+      cargando = false;
+      error = e.status == 403
+          ? 'No tienes permiso para editar esta ficha. Pide al administrador '
+              'que la vincule a tu cuenta.'
+          : 'No se pudo guardar: ${e.mensaje}';
+      notifyListeners();
+      return false;
+    } catch (e) {
+      cargando = false;
+      error = 'No se pudo guardar: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// §3.3 — crea la cita con los 11 campos y el MISMO esquema que Android.
   Future<Appointment?> agendar(
     Doctor d,
