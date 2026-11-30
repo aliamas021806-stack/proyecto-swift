@@ -8,6 +8,7 @@ DerivedData/
 # Credenciales (NUNCA al repo)
 Firebase.xcconfig
 GoogleService-Info.plist
+FirebaseCredentials.plist
 *.local.xcconfig
 
 # Flutter (preview)

@@ -65,6 +65,40 @@ public enum FirebaseConfig {
         ConfigSource.databaseId = databaseId
     }
 
+    /// §4 — Carga las credenciales de un `.plist` (en iOS: `Bundle.main`).
+    ///
+    /// Devuelve `true` si encontró `projectId` y `apiKey` con contenido real.
+    /// Si el plist no existe o trae los literales `$(...)` de Xcode sin
+    /// resolver, deja la configuración vacía y la app sigue en MODO DEMO.
+    @discardableResult
+    public static func load(from bundle: Bundle = .main,
+                            plistName: String = "FirebaseCredentials") -> Bool {
+        guard let ruta = bundle.path(forResource: plistName, ofType: "plist"),
+              let datos = FileManager.default.contents(atPath: ruta),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: datos, options: [], format: nil) as? [String: Any]
+        else { return false }
+
+        /// Un build setting sin resolver llega como "$(FIREBASE_API_KEY)".
+        func limpio(_ clave: String) -> String {
+            let crudo = (plist[clave] as? String) ?? ""
+            let valor = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+            return valor.contains("$(") ? "" : valor
+        }
+
+        let proyecto = limpio("FIREBASE_PROJECT_ID")
+        let clave = limpio("FIREBASE_API_KEY")
+        guard !proyecto.isEmpty, !clave.isEmpty else { return false }
+
+        configure(projectId: proyecto,
+                  apiKey: clave,
+                  appId: limpio("FIREBASE_APP_ID"),
+                  databaseId: limpio("FIREBASE_DATABASE_ID").isEmpty
+                      ? "(default)"
+                      : limpio("FIREBASE_DATABASE_ID"))
+        return true
+    }
+
     public static func reset() {
         ConfigSource.projectId = ""
         ConfigSource.apiKey = ""

@@ -1,31 +1,76 @@
-# Firebase.xcconfig  →  copia este fichero y renómbralo
+# Conectar la app iOS con tu Firebase de Android (citas-medicas-e19ca)
 #
-# El proyecto iOS habla con Firestore y con Identity Toolkit por REST.
-# NO se añade el SDK de Firebase (cero `FirebaseFirestore` / `FirebaseAuth`),
-# así que NO hacen falta ni `GoogleService-Info.plist` ni los pasos 3/4 de la
-# consola de Firebase (añadir SDK / añadir código de inicialización).
+# La app iOS habla con Firestore y con Identity Toolkit por REST, SIN el SDK
+# de Firebase. Por eso NO hace falta añadir el SDK ni pegar código de
+# inicialización: solo cuatro valores de texto.
 #
-# ── Cómo obtener estos valores ─────────────────────────────────────────────
-# 1. Consola de Firebase → proyecto `citas-medicas-e19ca`
-#    → ⚙ Configuración del proyecto → pestaña «General»
-# 2. Baja hasta «Tus apps». Si ya está la app Android, pulsa
-#    «Añadir app» → iOS y registra:
-#        ID del paquete de Apple:  com.example.CitasMedicas
-#        Alias de la app:          Citas Médicas iOS
-#    (El ID de App Store déjalo vacío si no has publicado.)
-# 3. Los cuatro valores salen de ahí mismo:
-#        - el "ID de la app" con formato 1:1089054062710:ios:xxxxxxxxxxxx
-#        - la "apiKey"
-#        - el id del proyecto: citas-medicas-e19ca
+# ═══════════════════════════════════════════════════════════════════════════
+#  MÉTODO A (el más simple, recomendado): FirebaseCredentials.plist
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# 1. En la consola de Firebase ▸ ⚙ Configuración del proyecto ▸ General,
+#    baja a «Tus apps» ▸ «Añadir app» ▸ iOS y registra:
+#
+#       ID del paquete de Apple:  com.example.CitasMedicas
+#       Alias de la app:          Citas Médicas iOS
+#       ID de App Store:          (vacío, no has publicado)
+#
+#    ⚠️ El ID del paquete DEBE coincidir con PRODUCT_BUNDLE_IDENTIFIER de
+#       project.yml. Si lo cambias, usa el mismo en los dos sitios.
+#
+# 2. Descarga el GoogleService-Info.plist. De ahí salen solo DOS datos:
+#       API_KEY        → FIREBASE_API_KEY
+#       GOOGLE_APP_ID  → FIREBASE_APP_ID
+#
+# 3. Crea el archivo `FirebaseCredentials.plist` en la carpeta `CitasMedicas/`
+#    (junto a Info.plist) con este contenido:
+#
+#       <?xml version="1.0" encoding="UTF-8"?>
+#       <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+#         "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+#       <plist version="1.0">
+#       <dict>
+#           <key>FIREBASE_PROJECT_ID</key>
+#           <string>citas-medicas-e19ca</string>
+#           <key>FIREBASE_API_KEY</key>
+#           <string>PEGA_AQUI_LA_API_KEY</string>
+#           <key>FIREBASE_APP_ID</key>
+#           <string>PEGA_AQUI_EL_GOOGLE_APP_ID</string>
+#           <key>FIREBASE_DATABASE_ID</key>
+#           <string>(default)</string>
+#       </dict>
+#       </plist>
+#
+#    Ese archivo está en .gitignore: NO se sube al repositorio.
+#    Si prefieres el GoogleService-Info.plist tal cual, también vale:
+#    renómbralo y ajusta las claves en FirebaseConfig.load(from:plistName:).
+#
+# ═══════════════════════════════════════════════════════════════════════════
+#  MÉTODO B: Firebase.xcconfig + build settings
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# 1. Copia este archivo como `Firebase.xcconfig` y rellena los valores.
+# 2. En project.yml, descomenta el bloque `configFiles:` del target
+#    CitasMedicas (Debug y Release apuntando a Firebase.xcconfig).
+# 3. `xcodegen generate` y listo: los valores entran por Info.plist.
+#
+# ── Probar ANTES de tener Mac (desde cualquier máquina con Swift) ──────────
+#
+#   swift run FirebaseCheck --config Firebase.xcconfig \
+#         --email paciente.demo01@example.com --password "TU_CLAVE"
+#
+#   Es SOLO LECTURA: no escribe nada en la base de datos de Android.
 #
 # ── Seguridad ─────────────────────────────────────────────────────────────
-# La apiKey de cliente es PÚBLICA (va en el binario de cualquier app).
-# La seguridad real la ponen las REGLAS de Firestore, que ya están puestas
-# para la app Android y funcionan igual para iOS: cada usuario sólo puede
-# tocar sus propios documentos.
-# Este fichero está en .gitignore: NO se sube al repositorio.
+# La apiKey de cliente es PÚBLICA (viaja en el binario de cualquier app).
+# La seguridad real la ponen las REGLAS de Firestore, que ya protegen tu app
+# Android y funcionan igual para iOS: cada usuario solo toca sus documentos.
 
 FIREBASE_PROJECT_ID   = citas-medicas-e19ca
 FIREBASE_API_KEY      = PEGA_AQUI_LA_API_KEY
 FIREBASE_APP_ID       = 1:1089054062710:ios:PEGA_AQUI_EL_RESTO
 FIREBASE_DATABASE_ID  = (default)
+
+# Opcional: cuentas para `swift run FirebaseCheck`
+DEMO_EMAIL    = paciente.demo01@example.com
+DEMO_PASSWORD =

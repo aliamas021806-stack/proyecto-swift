@@ -63,10 +63,25 @@ testea en cualquier sistema con Swift:
 
 ```bash
 swift build
-swift test        # 92 pruebas
+swift test        # 97 pruebas
 ```
 
-Resultado actual: **92 tests, 0 fallos**.
+Resultado actual: **97 tests, 0 fallos**.
+
+### Opción 4 — Compilar y probar en la nube, sin Mac (GitHub Actions)
+
+GitHub regala **runners macOS** (las "mini Mac" de la nube) para repositorios
+públicos. El workflow ya está escrito: `.github/workflows/ios.yml`.
+
+1. Sube el repo a GitHub.
+2. Pestaña **Actions** ▸ **iOS · build + tests** ▸ **Run workflow**.
+3. El runner hace: `swift build`, `swift test`, `xcodegen generate`,
+   `xcodebuild build` y `xcodebuild test` **en un simulador de iPhone 16**.
+4. Al terminar (≈10-20 min) bajas el artefacto `ios-test-results` con el
+   `.xcresult`, y en la pestaña *Summary* ves los tests en verde/rojo.
+
+> Esos runners **compilan y ejecutan tests**; no sirven para instalar la app en
+> tu iPhone ni para publicar en la App Store (eso necesita firma de Apple).
 
 ---
 
@@ -121,7 +136,88 @@ ni `Core/Util` importan SwiftUI, UIKit ni URLSession.
 
 ---
 
-## 4. Modo demo vs modo Firebase
+## 4. Conectar con **tu** Firebase (el mismo de Android)
+
+La app iOS usa **la misma base de datos** que la app Android: `citas-medicas-e19ca`.
+No hay que crear nada nuevo, solo registrar el cliente iOS para tener su clave.
+
+### Paso 1 — Registrar la app iOS en la consola
+
+Consola de Firebase ▸ ⚙ **Configuración del proyecto** ▸ **General** ▸
+«Tus apps» ▸ **Añadir app** ▸ **iOS**:
+
+| Campo | Valor |
+|---|---|
+| ID del paquete de Apple | `com.example.CitasMedicas` |
+| Alias de la aplicación | `Citas Médicas iOS` |
+| ID de App Store | *(vacío)* |
+
+⚠️ Debe coincidir con `PRODUCT_BUNDLE_IDENTIFIER` de `project.yml`. Si lo
+cambias, cámbialo en los dos sitios.
+
+**Los pasos 3 y 4 del asistente (añadir SDK / añadir código de inicialización)
+NO se hacen.** Esta app no lleva el SDK de Firebase: habla por REST.
+
+### Paso 2 — Poner las credenciales
+
+Solo hacen falta **dos** datos del `GoogleService-Info.plist`:
+`API_KEY` y `GOOGLE_APP_ID`.
+
+**Método A (recomendado):** crea `CitasMedicas/FirebaseCredentials.plist`
+(está en `.gitignore`, no se sube):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>FIREBASE_PROJECT_ID</key>  <string>citas-medicas-e19ca</string>
+    <key>FIREBASE_API_KEY</key>     <string>PEGA_AQUI_LA_API_KEY</string>
+    <key>FIREBASE_APP_ID</key>      <string>PEGA_AQUI_EL_GOOGLE_APP_ID</string>
+    <key>FIREBASE_DATABASE_ID</key> <string>(default)</string>
+</dict>
+</plist>
+```
+
+`FirebaseConfig.load()` lo lee al arrancar. Si falta o trae los placeholders
+`$(...)` sin resolver, la app **no se rompe**: sigue en modo demo.
+
+**Método B:** copia `Firebase.xcconfig.example` → `Firebase.xcconfig`,
+rellénalo y descomenta el bloque `configFiles:` de `project.yml`.
+
+### Paso 3 — Comprobar la conexión **sin Mac** (solo lectura)
+
+```bash
+swift run FirebaseCheck --config Firebase.xcconfig \
+      --email paciente.demo01@example.com --password "TU_CLAVE"
+```
+
+Comprueba: login por Identity Toolkit, lectura de `doctors`, `specialties`,
+`appointments`, `patients`, `users`, y que los **11 campos de §3.3** de las
+citas coinciden con Android. **No escribe nada**: no hay POST/PATCH/DELETE en
+ese programa, así que no puede alterar tu app Android.
+
+Sin credenciales también sirve de diagnóstico: si las reglas deniegan la
+lectura sin sesión (403), lo informa como correcto.
+
+### ¿Es seguro apuntar a la base de datos de Android?
+
+Sí, siempre que se respeten tres cosas que el código ya respeta:
+
+1. **Mismos documentos y mismos nombres de campo** (`FirestoreMappers` refleja
+   §3.3 exactamente). Se añaden y se leen los mismos registros, no se duplican.
+2. **Escrituras parciales con `updateMask`** (§11.2): `PATCH` solo toca los
+   campos indicados, nunca reemplaza el documento entero.
+3. **Mismas reglas por documento**: cada usuario solo puede leer/escribir lo
+   suyo; la API key de cliente es pública y no da permisos extra.
+
+> Recomendado: **probar primero con las cuentas demo** y no escribir desde iOS
+> hasta validar la lectura. `FirebaseCheck` está pensado justo para eso.
+
+---
+
+## 5. Modo demo vs modo Firebase
 
 `AppContainer` (`CitasMedicas/App/AppContainer.swift`) es la **única** clase que
 decide qué se inyecta:
@@ -131,17 +227,17 @@ decide qué se inyecta:
 | Auth | `MockAuthRepository` | `AuthRepositoryImpl` → Identity Toolkit |
 | Citas | SwiftData local | SwiftData + push a Firestore |
 | Médicos | `MockDoctorRepository` (10) | `FirestoreDoctorRepository` |
-| Chip del Perfil | «Datos de prueba (sin base de datos)» | «Conectado a Firebase (…)>» |
+| Chip del Perfil | «Datos de prueba (sin base de datos)» | «Conectado a Firebase (…)» |
 
-Las credenciales se leen de **Info.plist** (`FIREBASE_PROJECT_ID`,
-`FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_DATABASE_ID`). Nunca están en el
-código. Si `FIREBASE_API_KEY` queda vacío → modo demo.
+Las credenciales se leen de **`FirebaseCredentials.plist`** (método A) o de
+**Info.plist** con build settings (método B). **Nunca** están en el código.
+Si faltan o son placeholders → modo demo, sin errores en pantalla.
 
-Plantilla de credenciales: `firebase.properties.example`.
+Véase la sección 4 para conectarlo con el Firebase de la app Android.
 
 ---
 
-## 5. Los 7 fallos críticos (§11) y dónde están resueltos
+## 6. Los 7 fallos críticos (§11) y dónde están resueltos
 
 | # | Fallo del Android | Estado | Dónde |
 |---|---|---|---|
@@ -158,7 +254,7 @@ Cada uno tiene **prueba de regresión** y se comprobó con **pruebas de mutació
 
 ---
 
-## 6. Bug reportado: «veo las citas de otros pacientes»
+## 7. Bug reportado: «veo las citas de otros pacientes»
 
 **Síntoma**: al entrar con la cuenta demo y agendar, «Mis Citas» mostraba citas
 de otros pacientes.
@@ -189,7 +285,7 @@ incluido `test_02_sinOwnerIdNoDevuelveTodo`.
 
 ---
 
-## 7. Preguntas frecuentes
+## 8. Preguntas frecuentes
 
 **¿Se puede conectar esta app iOS al mismo Firebase que Android sin romper
 Android?** Sí. Ver la explicación detallada en la respuesta del asistente: es un
@@ -203,9 +299,12 @@ tráfico separado. La API key de cliente es pública y de ámbito de proyecto.
 
 ---
 
-## 8. Pendiente
+## 9. Pendiente
 
-- [ ] Pruebas de interfaz (§13.8): necesitan simulador, no se pueden ejecutar
-      fuera de macOS.
-- [ ] `GoogleService-Info.plist` no es necesario (no hay SDK); con las 4 claves
-      de `Info.plist` basta.
+- [ ] **Ejecutar** las pruebas de interfaz (§13.8): ya están escritas
+      (`Tests/CitasMedicasUITests/UITests.swift`, 6 pruebas) y el workflow las
+      lanza en un simulador de GitHub Actions. Falta verlas pasar por primera
+      vez en la nube, porque en Linux no hay simulador de iOS.
+- [ ] Rellenar `FirebaseCredentials.plist` con la API key real del cliente iOS
+      y confirmar con `swift run FirebaseCheck`.
+- [ ] Verificación de mutaciones (§13.9) sobre las reglas §11.

@@ -16,27 +16,33 @@ import CitasMedicasCore
 final class AppContainer {
 
     static let sharedIos: AppContainer = {
-        // Las credenciales se leen de Info.plist (nunca del código, §4).
-        func valor(_ clave: String) -> String {
-            let crudo = (Bundle.main.infoDictionary?[clave] as? String) ?? ""
-            let limpio = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Si el build setting no existe, Info.plist guarda el literal
-            // "$(FIREBASE_API_KEY)": eso NO es una credencial válida.
-            if limpio.contains("$(") { return "" }
-            return limpio
-        }
+        // §4 — Las credenciales se leen de Info.plist / FirebaseCredentials.plist,
+        // nunca del código. Si no están (o son placeholders sin resolver),
+        // `load` devuelve false y la app arranca en MODO DEMO.
+        if !FirebaseConfig.load() {
+            // Último intento: leerlas directamente de Info.plist, por si el
+            // proyecto antiguo las inyectaba ahí con build settings.
+            func valor(_ clave: String) -> String {
+                let crudo = (Bundle.main.infoDictionary?[clave] as? String) ?? ""
+                let limpio = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+                // Si el build setting no existe, Info.plist guarda el literal
+                // "$(FIREBASE_API_KEY)": eso NO es una credencial válida.
+                if limpio.contains("$(") { return "" }
+                return limpio
+            }
 
-        let projectId = valor("FIREBASE_PROJECT_ID")
-        let apiKey = valor("FIREBASE_API_KEY")
-        if !projectId.isEmpty, !apiKey.isEmpty {
-            FirebaseConfig.configure(
-                projectId: projectId,
-                apiKey: apiKey,
-                appId: valor("FIREBASE_APP_ID"),
-                databaseId: valor("FIREBASE_DATABASE_ID").isEmpty
-                    ? "(default)"
-                    : valor("FIREBASE_DATABASE_ID")
-            )
+            let projectId = valor("FIREBASE_PROJECT_ID")
+            let apiKey = valor("FIREBASE_API_KEY")
+            if !projectId.isEmpty, !apiKey.isEmpty {
+                FirebaseConfig.configure(
+                    projectId: projectId,
+                    apiKey: apiKey,
+                    appId: valor("FIREBASE_APP_ID"),
+                    databaseId: valor("FIREBASE_DATABASE_ID").isEmpty
+                        ? "(default)"
+                        : valor("FIREBASE_DATABASE_ID")
+                )
+            }
         }
         return AppContainer(container: PersistenceController.makeContainer())
     }()

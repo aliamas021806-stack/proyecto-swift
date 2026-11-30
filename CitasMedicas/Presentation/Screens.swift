@@ -676,6 +676,8 @@ struct AgendaView: View {
                 Button { cambiarDia(-1) } label: {
                     Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
                 }
+                .accessibilityIdentifier("dia_anterior")
+                .accessibilityLabel("Día anterior")
                 .foregroundStyle(Palette.primary)
                 Spacer()
                 Text(DateISO.displayConHoy(dia, hoy: hoy))
@@ -685,6 +687,8 @@ struct AgendaView: View {
                 Button { cambiarDia(1) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold))
                 }
+                .accessibilityIdentifier("dia_siguiente")
+                .accessibilityLabel("Día siguiente")
                 .foregroundStyle(Palette.primary)
             }
             if dia != hoy {

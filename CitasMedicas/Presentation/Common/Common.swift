@@ -58,6 +58,8 @@ struct PrimaryButton: View {
     let title: String
     var isLoading: Bool = false
     var isEnabled: Bool = true
+    /// Identificador estable para los tests de UI (§13.8).
+    var accessibilityId: String? = nil
     var action: () -> Void
 
     var body: some View {
@@ -78,6 +80,7 @@ struct PrimaryButton: View {
         }
         .disabled(!isEnabled || isLoading)
         .buttonStyle(.plain)
+        .accessibilityIdentifier(accessibilityId ?? "boton_\(title)")
     }
 }
 
@@ -257,6 +260,8 @@ struct AppTextField: View {
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType? = nil
     var capitalize: TextInputAutocapitalization = .never
+    /// Identificador estable para los tests de UI (§13.8).
+    var accessibilityId: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -270,6 +275,7 @@ struct AppTextField: View {
                 .textContentType(contentType)
                 .textInputAutocapitalization(capitalize)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier(accessibilityId ?? "campo_\(label)")
                 .padding(.horizontal, 14)
                 .frame(height: 48)
                 .background(Palette.surface)
@@ -285,6 +291,8 @@ struct AppTextField: View {
 struct AppSecureField: View {
     let label: String
     @Binding var text: String
+    /// Identificador estable para los tests de UI (§13.8).
+    var accessibilityId: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -294,6 +302,7 @@ struct AppSecureField: View {
             SecureField(label, text: $text)
                 .font(Typography.body)
                 .textContentType(.password)
+                .accessibilityIdentifier(accessibilityId ?? "campo_\(label)")
                 .padding(.horizontal, 14)
                 .frame(height: 48)
                 .background(Palette.surface)

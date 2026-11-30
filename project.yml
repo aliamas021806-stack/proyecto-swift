@@ -93,12 +93,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.CitasMedicasTests
         GENERATE_INFOPLIST_FILE: YES
 
+  # §13.8 — Pruebas de interfaz. Necesitan simulador (Mac / GitHub Actions).
+  CitasMedicasUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/CitasMedicasUITests
+    dependencies:
+      - target: CitasMedicas
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.CitasMedicasUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CitasMedicas
+
 schemes:
   CitasMedicas:
     build:
       targets:
         CitasMedicas: all
         CitasMedicasTests: [test]
+        CitasMedicasUITests: [test]
     run:
       config: Debug
     test:
@@ -106,3 +121,5 @@ schemes:
       gatherCoverageData: true
       targets:
         - CitasMedicasTests
+        - name: CitasMedicasUITests
+          parallelizable: false

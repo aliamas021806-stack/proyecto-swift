@@ -17,12 +17,20 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
-        .library(name: "CitasMedicasCore", targets: ["CitasMedicasCore"])
+        .library(name: "CitasMedicasCore", targets: ["CitasMedicasCore"]),
+        .executable(name: "FirebaseCheck", targets: ["FirebaseCheck"])
     ],
     targets: [
         .target(
             name: "CitasMedicasCore",
             path: "Sources/CitasMedicasCore"
+        ),
+        // Verificador de la conexión a Firebase por REST: SOLO LECTURA.
+        // `swift run FirebaseCheck --config Firebase.xcconfig`
+        .executableTarget(
+            name: "FirebaseCheck",
+            dependencies: ["CitasMedicasCore"],
+            path: "Sources/FirebaseCheck"
         ),
         .testTarget(
             name: "CitasMedicasCoreTests",
