@@ -207,5 +207,6 @@ public enum FirestoreMappers {
         public static let role = "role"
         public static let doctorId = "doctorId"
         public static let email = "email"
+        public static let age = "age"
     }
 }

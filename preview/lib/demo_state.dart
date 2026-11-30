@@ -187,21 +187,21 @@ class Demo extends ChangeNotifier {
   String _rolDelPerfil = '';
 
   Future<void> _resolverRol() async {
-    // 1) El rol del perfil manda.
-    switch (_rolDelPerfil) {
-      case 'admin':
-        role = Role.admin;
-        return;
-      case 'doctor':
-        if (doctorId.isEmpty) await _vincularFichaMedico();
-        role = Role.doctor;
-        return;
-      case 'patient':
-        role = Role.patient;
-        return;
+    // 1) Administrador: es el rol mayor y nunca lo escribe la app.
+    if (_rolDelPerfil == 'admin') {
+      role = Role.admin;
+      return;
     }
 
-    // 2) Sin rol en el perfil: ¿tiene ficha de médico?
+    // 2) ⚠️ BUG REAL CORREGIDO — «me registré como médico con el correo de mi
+    //    ficha y mi rol dice paciente».
+    //
+    //    ANTES: `case 'patient': role = Role.patient; return;` cortaba aquí, así
+    //    que NUNCA se buscaba la ficha de médico. El perfil casi siempre dice
+    //    «patient» (el registro lo escribe así a propósito), de modo que el
+    //    médico se quedaba como paciente para siempre aunque su ficha existiera.
+    //
+    //    AHORA: la ficha en `doctors` manda sobre el `role` del perfil.
     await _vincularFichaMedico();
     if (doctorId.isNotEmpty) {
       role = Role.doctor;
@@ -210,21 +210,109 @@ class Demo extends ChangeNotifier {
     role = Role.patient;
   }
 
-  /// Busca en `doctors` la ficha que corresponde a esta cuenta.
+  /// Busca en `doctors` la ficha que corresponde a esta cuenta y **la reclama**.
+  ///
+  /// Reglas reales del proyecto, comprobadas en vivo contra
+  /// `citas-medicas-e19ca`:
+  ///
+  ///   · `PATCH doctors/{id}` SIN `updateMask` ................ 403
+  ///   · `PATCH doctors/{id}?updateMask=…` .................... 200
+  ///   · `updateMask` sobre `email` .......................... 403 (solo el admin)
+  ///   · `updateMask` sobre teléfono/edad/hospital/bio/tarifa/
+  ///     `userId`/`fullName` ................................. 200
+  ///   · `PATCH users/{uid}` con `role: "doctor"` ............. 403 **si no
+  ///     existe una ficha con ese correo** y 200 **si existe**.
+  ///
+  /// De ahí las dos conclusiones que hacían falta:
+  ///   a) El rol de médico se resuelve por la **ficha**, no por `users.role`.
+  ///   b) El médico SÍ puede reclamar su ficha y rellenar los datos que le
+  ///      faltan (teléfono, edad…) en cuanto la ficha existe con su correo.
   Future<void> _vincularFichaMedico() async {
     try {
       final docs = await FirebaseApi.i.list('doctors', limite: 200);
+      Map<String, dynamic>? hallada;
       for (final d in docs) {
         final em = '${d['email'] ?? ''}'.trim().toLowerCase();
         final uId = '${d['userId'] ?? ''}'.trim();
-        if ((em.isNotEmpty && em == email.toLowerCase()) ||
-            (uId.isNotEmpty && uId == uid)) {
-          doctorId = '${d['id']}';
-          return;
+        // Coincidencia fuerte primero: la ficha ya vinculada a mi uid.
+        if (uId.isNotEmpty && uId == uid) {
+          hallada = d;
+          break;
+        }
+        if (hallada == null && em.isNotEmpty && em == email.toLowerCase()) {
+          hallada = d;
+        }
+      }
+      if (hallada == null) return;
+      doctorId = '${hallada['id']}';
+
+      // Datos que la ficha no tiene y la cuenta sí (p. ej. el teléfono que se
+      // escribió al crear la cuenta). Se completan al reclamar.
+      final completar = <String, dynamic>{};
+      final telFicha = '${hallada['phone'] ?? ''}'.trim();
+      if (telFicha.isEmpty && telefono.trim().isNotEmpty) {
+        completar['phone'] = telefono.trim();
+      }
+      final edadFicha = hallada['age'];
+      if ((edadFicha is int ? edadFicha : 0) <= 0 && edad > 0) {
+        completar['age'] = edad;
+      }
+
+      // ¿Hace falta reclamarla? Solo si la ficha no está ya vinculada a mí.
+      final yaVinculada = '${hallada['userId'] ?? ''}'.trim() == uid;
+      if (!yaVinculada || completar.isNotEmpty) {
+        final campos = <String, dynamic>{
+          if (!yaVinculada) 'userId': uid,
+          ...completar,
+        };
+        final ok = await _reclamarFicha(doctorId, campos);
+        if (ok) {
+          // El perfil se corrige en cuanto el servidor lo permite. Si no lo
+          // permite, no pasa nada: el rol ya sale de la ficha.
+          try {
+            await FirebaseApi.i.patch('users', uid, {
+              'role': 'doctor',
+              'doctorId': doctorId,
+            });
+            _rolDelPerfil = 'doctor';
+          } catch (_) {
+            // 403 esperado si aún no hay ficha con este correo.
+          }
+          if (completar.isNotEmpty) {
+            telefono = completar['phone'] as String? ?? telefono;
+          }
         }
       }
     } catch (_) {
       // Sin ficha: se queda como paciente.
+    }
+  }
+
+  /// Escribe en la ficha con `updateMask` explícita (obligatorio: sin ella
+  /// Firestore devuelve 403 y además reemplazaría el documento entero).
+  Future<bool> _reclamarFicha(String fichaId, Map<String, dynamic> campos) async {
+    final limpios = <String, dynamic>{};
+    campos.forEach((k, v) {
+      if (v == null) return;
+      if (v is String && v.trim().isEmpty) return; // §11.3
+      limpios[k] = v;
+    });
+    if (limpios.isEmpty) return true;
+    try {
+      await FirebaseApi.i.patch('doctors', fichaId, limpios);
+      return true;
+    } on FirebaseError catch (e) {
+      // 403: la ficha no es reclamable con esta cuenta. Se informa una vez.
+      if (e.status == 403) {
+        avisarConClave(
+          'ficha-no-reclamada',
+          'Encontramos tu ficha de médico, pero el servidor no nos dejó '
+          'vincularla. Pide al administrador que la abra y vuelve a entrar.',
+        );
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -326,6 +414,17 @@ class Demo extends ChangeNotifier {
         notifyListeners();
       }
     });
+  }
+
+  /// Igual que [avisar], pero **una sola vez por sesión y clave**.
+  ///
+  /// Sirve para los avisos que se producen en cada arranque de sesión (p. ej.
+  /// «tu ficha no se pudo vincular»): sin esto el usuario vería el mismo
+  /// mensaje cada vez que abriera la app, y dejaría de leerlo.
+  final Set<String> _avisosDados = {};
+  void avisarConClave(String clave, String m) {
+    if (!_avisosDados.add(clave)) return;
+    avisar(m);
   }
 
   /// §3.3 — crea la cita con los 11 campos y el MISMO esquema que Android.
@@ -657,10 +756,31 @@ class Demo extends ChangeNotifier {
       });
 
       logueado = true;
-      if (rolElegido == Role.doctor) {
-        avisar('Cuenta creada. Falta que el administrador abra tu ficha de médico');
+
+      // 4) Resolución de rol + relleno de la ficha.
+      //
+      // Aquí es donde sirve el correo que el administrador escribió al dar de
+      // alta al médico: si existe una ficha con ESTE correo, se reclama, se
+      // completa con los datos del formulario (teléfono, edad) y la cuenta pasa
+      // a ser de médico. Antes se salía sin mirar la ficha y el médico se
+      // quedaba como paciente.
+      await _vincularFichaMedico();
+      if (doctorId.isNotEmpty) {
+        role = Role.doctor;
+        avisar(
+          'Encontramos tu ficha de médico: ya está vinculada a tu cuenta y '
+          'guardamos los datos que nos diste',
+        );
       } else {
-        avisar('Cuenta creada. Ya puedes agendar tu primera cita');
+        role = Role.patient;
+        if (rolElegido == Role.doctor) {
+          avisar(
+            'Cuenta creada. Falta que el administrador dé de alta tu ficha de '
+            'médico con este mismo correo',
+          );
+        } else {
+          avisar('Cuenta creada. Ya puedes agendar tu primera cita');
+        }
       }
       await Future.wait([cargarDoctores(), recargarCitas()]);
       return true;

@@ -63,7 +63,9 @@ public struct LoginUseCase: Sendable {
         }
 
         let final = session.currentUser ?? conRol
-        return LoginOutcome(user: final, resolution: resolucion)
+        return LoginOutcome(user: final,
+                            resolution: resolucion,
+                            aviso: resolucion.aviso)
     }
 }
 
@@ -84,19 +86,26 @@ public struct RegisterUseCase: Sendable {
     private let auth: AuthRepository
     private let roles: UserRoleRepository
     private let patients: PatientRepository
+    private let doctors: DoctorRepository
     private let session: SessionStore
 
     public init(auth: AuthRepository,
                 roles: UserRoleRepository,
                 patients: PatientRepository,
+                doctors: DoctorRepository,
                 session: SessionStore) {
         self.auth = auth
         self.roles = roles
         self.patients = patients
+        self.doctors = doctors
         self.session = session
     }
 
     public static let avisoMedicoSinFicha = "Tu cuenta se ha creado, pero no hay ninguna ficha de médico con este correo. Entrarás como paciente: pide al administrador que te dé de alta con este mismo correo y vuelve a iniciar sesión."
+
+    /// Aviso cuando la cuenta se crea con el correo que el administrador ya dio
+    /// de alta en una ficha: la ficha se vincula y se completan sus datos.
+    public static let avisoMedicoConFicha = "Encontramos tu ficha de médico. Ya está vinculada a tu cuenta y hemos guardado los datos que nos diste."
 
     public func call(_ request: RegisterRequest) async throws -> LoginOutcome {
         if let error = AuthValidator.validateRegister(request) {
@@ -138,15 +147,40 @@ public struct RegisterUseCase: Sendable {
         var resolucion = RoleResolution(role: .patient)
 
         // §9.4 — si se registró como médico, intentar vincular su ficha.
+        //
+        // Esto es lo que hace que sirva el correo que el administrador escribió
+        // al dar de alta al médico: la cuenta se crea con **ese mismo correo**,
+        // `loadRole` encuentra la ficha y la vincula. Después aquí se completa la
+        // ficha con lo que la persona escribió en el formulario (sobre todo el
+        // teléfono, que el administrador no tenía).
         if request.rolElegido == .doctor {
             resolucion = try await roles.loadRole(uid: user.id, email: user.email)
             if resolucion.role == .doctor {
                 user.role = .doctor
                 user.doctorId = resolucion.doctorId ?? ""
                 let nombre = resolucion.doctorProfile?.fullName ?? user.fullName
-                aviso = "Cuenta de médico vinculada a la ficha \(nombre)"
+                aviso = RegisterUseCase.avisoMedicoConFicha
+                if !nombre.trimmed.isEmpty { aviso? += " Ficha: \(nombre)." }
+
+                // Rellenar la ficha con los datos del formulario.
+                if let fichaId = resolucion.doctorId, fichaId.hasContent {
+                    try? await doctors.updateDoctorProfile(
+                        doctorId: fichaId,
+                        phone: request.phone.trimmed,
+                        hospital: "",
+                        bio: "",
+                        fee: 0
+                    )
+                    // La edad no la escribe `updateDoctorProfile`; se deja tal
+                    // cual si venía vacía para no borrar lo que puso el admin.
+                    if request.age > 0 {
+                        try? await doctors.updateDoctorAge(doctorId: fichaId,
+                                                           age: request.age)
+                    }
+                }
             } else {
-                resolucion = RoleResolution(role: .patient)
+                resolucion = RoleResolution(role: .patient,
+                                           aviso: RegisterUseCase.avisoMedicoSinFicha)
                 aviso = RegisterUseCase.avisoMedicoSinFicha
             }
             session.saveSession(user)

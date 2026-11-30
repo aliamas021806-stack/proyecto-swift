@@ -48,15 +48,24 @@ public struct RoleResolution: Sendable, Equatable {
     public var doctorProfile: Doctor?
     /// `true` si hubo que completar `role`/`doctorId` en el servidor.
     public var debeEscribirPerfil: Bool
+    /// Aviso para mostrar al usuario al terminar el login.
+    ///
+    /// Existe porque el rol se resuelve bien pero **la escritura puede fallar**
+    /// (las reglas del servidor no siempre dejan reclamar la ficha). Antes ese
+    /// fallo se descartaba en silencio y el médico no entendía por qué su ficha
+    /// seguía sin vincularse.
+    public var aviso: String?
 
     public init(role: UserRole,
                 doctorId: String? = nil,
                 doctorProfile: Doctor? = nil,
-                debeEscribirPerfil: Bool = false) {
+                debeEscribirPerfil: Bool = false,
+                aviso: String? = nil) {
         self.role = role
         self.doctorId = doctorId
         self.doctorProfile = doctorProfile
         self.debeEscribirPerfil = debeEscribirPerfil
+        self.aviso = aviso
     }
 
     public static let patient = RoleResolution(role: .patient)

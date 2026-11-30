@@ -24,6 +24,8 @@ public protocol DoctorRepository: Sendable {
     /// El médico completa sus datos profesionales (sin tocar `email`).
     func updateDoctorProfile(doctorId: String, phone: String, hospital: String,
                              bio: String, fee: Double) async throws
+    /// La edad solo se escribe al reclamar la ficha (el administrador no la sabe).
+    func updateDoctorAge(doctorId: String, age: Int) async throws
 }
 
 public protocol AppointmentRepository: Sendable {

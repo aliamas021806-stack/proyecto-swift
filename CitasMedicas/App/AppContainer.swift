@@ -128,7 +128,8 @@ final class AppContainer {
     }
 
     var register: RegisterUseCase {
-        RegisterUseCase(auth: auth, roles: roles, patients: patients, session: session)
+        RegisterUseCase(auth: auth, roles: roles, patients: patients,
+                        doctors: doctors, session: session)
     }
 
     var getDoctors: GetDoctorsUseCase { GetDoctorsUseCase(repository: doctors) }

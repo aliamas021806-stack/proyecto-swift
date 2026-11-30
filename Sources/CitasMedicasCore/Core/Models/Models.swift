@@ -164,13 +164,31 @@ public struct Doctor: Identifiable, Hashable, Sendable, Codable {
     }
 
     /// Empareja la ficha con la cuenta que inicia sesión.
-    /// - Si ya está reclamada: compara `userId`.
-    /// - Si no: compara el correo (sin distinguir mayúsculas).
+    ///
+    /// ⚠️ BUG REAL CORREGIDO — «me registré como médico con el correo de mi ficha
+    /// y la app me dejó como paciente».
+    ///
+    /// Antes esto era excluyente:
+    ///
+    ///     if isLinked { return userId == uid }        // ← cortaba aquí
+    ///     … y solo si NO estaba vinculada comparaba el correo
+    ///
+    /// De modo que cualquier ficha que ya tuviera un `userId` escrito —aunque
+    /// fuera un marcador viejo como `"111"`, o el uid de una cuenta de prueba—
+    /// dejaba de coincidir por correo para siempre. El médico se quedaba como
+    /// paciente aunque su correo estuviera en la ficha.
+    ///
+    /// Ahora el **uid manda** cuando coincide, y el **correo es el respaldo**
+    /// (la cuenta de Authentication es única por correo, así que el respaldo no
+    /// puede asignar una ficha a dos personas distintas).
     public func matchesAccount(uid: String, email: String?) -> Bool {
-        if isLinked {
-            return userId.trimmed == uid.trimmed
+        let uidBuscado = uid.trimmed
+        if isLinked, userId.trimmed == uidBuscado, !uidBuscado.isEmpty {
+            return true
         }
-        guard let correo = email, correo.hasContent else { return false }
+        guard let correo = email, correo.hasContent, self.email.hasContent else {
+            return false
+        }
         return self.email.trimmed.caseInsensitiveCompare(correo.trimmed) == .orderedSame
     }
 

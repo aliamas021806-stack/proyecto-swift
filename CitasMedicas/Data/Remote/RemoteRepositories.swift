@@ -279,27 +279,90 @@ final class FirestoreRoleRepository: UserRoleRepository, @unchecked Sendable {
                                  doctors: doctores,
                                  uid: uid,
                                  email: email ?? "")
-        let resultado = RoleResolver.resolver(entrada)
+        var resultado = RoleResolver.resolver(entrada)
 
-        // 3) Reclamar la ficha: solo se escribe `userId`.
-        if let ficha = resultado.reclamarFicha, !ficha.isEmpty {
-            try? await service.update("doctors", id: ficha,
-                                     fields: [FirestoreMappers.Campos.userId: .string(uid)])
+        // 3) Reclamar la ficha: se escribe `userId`.
+        //
+        // ⚠️ BUG REAL CORREGIDO — «me registré como médico con el correo de mi
+        // ficha y me siguió tratando como paciente».
+        //
+        // Aquí había `try? await service.update(...)`: el error se descartaba en
+        // silencio. Cuando el servidor devolvía 403 el vínculo nunca se creaba y
+        // **nadie se enteraba**, así que la app insistía en reclamar en cada
+        // arranque sin decir jamás que estaba fallando.
+        //
+        // Ahora se intenta de verdad y, si el servidor lo niega, se devuelve el
+        // aviso: el médico sabrá que el administrador tiene que abrir la ficha.
+        // La resolución del rol NO depende de esta escritura (por eso el médico
+        // entra como médico aunque el vínculo no se pueda crear).
+        var avisoFicha: String?
+        if let ficha = resultado.reclamarFicha, ficha.hasContent {
+            do {
+                try await service.update("doctors", id: ficha,
+                                         fields: [FirestoreMappers.Campos.userId: .string(uid)])
+            } catch {
+                avisoFicha = RoleResolver.avisoFichaNoReclamada
+            }
         }
 
-        // 4) Completar /users/{uid} si faltaba el rol.
+        // 4) Completar /users/{uid} con el rol y la ficha.
         if resultado.escribirPerfil, let doctorId = resultado.resolution.doctorId {
             var campos: [String: FirestoreValue] = [
-                FirestoreMappers.Campos.role: .string(UserRole.doctor.rawValue),
                 FirestoreMappers.Campos.doctorId: .string(doctorId)
             ]
             if let email, email.hasContent {
                 campos[FirestoreMappers.Campos.email] = .string(email.trimmed)
             }
-            try? await service.update("users", id: uid, fields: campos)
+            // El rol solo se escribe cuando el servidor lo va a aceptar. Las
+            // reglas del proyecto lo permiten únicamente si existe una ficha con
+            // este correo (comprobado en vivo: 403 sin ficha, 200 con ficha);
+            // como ese es justo el caso en el que estamos, se incluye, y si
+            // fallara se vuelve a intentar sin él para no perder `doctorId`.
+            var conRol = campos
+            conRol[FirestoreMappers.Campos.role] = .string(UserRole.doctor.rawValue)
+            do {
+                try await service.update("users", id: uid, fields: conRol)
+            } catch {
+                try? await service.update("users", id: uid, fields: campos)
+            }
+        }
+
+        // 5) Rellenar en la ficha los datos que la cuenta ya tiene y a la ficha
+        //    le faltan (teléfono sobre todo). Es lo que pide §6.7: el médico entra
+        //    con su correo y completa lo que el administrador no sabía.
+        if resultado.resolution.role == .doctor,
+           let ficha = resultado.resolution.doctorProfile,
+           let telefono = telefonoDeLaCuenta(perfil: perfil), 
+           ficha.phone.trimmed.isEmpty {
+            do {
+                try await service.update("doctors", id: ficha.id,
+                                         fields: [FirestoreMappers.Campos.phone: .string(telefono)])
+                var completada = resultado.resolution
+                if var perfilDoctor = completada.doctorProfile {
+                    perfilDoctor.phone = telefono
+                    completada.doctorProfile = perfilDoctor
+                    resultado.resolution = completada
+                }
+            } catch {
+                // Si no se puede escribir en la ficha no se rompe el login.
+            }
+        }
+
+        // El aviso de «hay ficha pero no se pudo vincular» solo tiene sentido si
+        // no hay otro más importante.
+        if resultado.aviso == nil, let avisoFicha {
+            resultado.aviso = avisoFicha
         }
 
         return resultado.resolution
+    }
+
+    /// Teléfono que la cuenta ya declaró, esté en `users` o en `patients`.
+    private func telefonoDeLaCuenta(perfil: FirestoreDocument?) -> String? {
+        guard let perfil else { return nil }
+        let campos = perfil.fields ?? [:]
+        let enUsers = (campos[FirestoreMappers.Campos.phone]?.text ?? "").trimmed
+        return enUsers.hasContent ? enUsers : nil
     }
 }
 
@@ -405,6 +468,13 @@ final class FirestoreDoctorRepository: DoctorRepository, @unchecked Sendable {
         // Nunca se envía `email`: la regla lo prohíbe al médico.
         try await service.update("doctors", id: doctorId, fields: campos)
     }
+
+    /// La edad solo la escribe quien reclama la ficha: el administrador no la sabe.
+    func updateDoctorAge(doctorId: String, age: Int) async throws {
+        guard age > 0 else { return }
+        try await service.update("doctors", id: doctorId,
+                                 fields: [FirestoreMappers.Campos.age: .integer(age)])
+    }
 }
 
 final class MockDoctorRepository: DoctorRepository, @unchecked Sendable {
@@ -461,6 +531,14 @@ final class MockDoctorRepository: DoctorRepository, @unchecked Sendable {
         if hospital.hasContent { doctores[indice].hospital = hospital.trimmed }
         if bio.hasContent { doctores[indice].bio = bio.trimmed }
         if fee > 0 { doctores[indice].consultationFee = fee }
+    }
+
+    func updateDoctorAge(doctorId: String, age: Int) async throws {
+        guard age > 0 else { return }
+        guard let indice = doctores.firstIndex(where: { $0.id == doctorId }) else {
+            throw APIError.firestore(status: 403, message: "PERMISSION_DENIED")
+        }
+        doctores[indice].age = age
     }
 }
 

@@ -63,17 +63,21 @@ public enum RoleResolver {
         }
     }
 
+    /// Aviso cuando hay ficha pero las reglas no dejaron reclamarla (403).
+    public static let avisoFichaNoReclamada = "Encontramos tu ficha de médico, pero el servidor no nos dejó vincularla a tu cuenta. Pide al administrador que la abra desde «Médicos registrados» y vuelve a iniciar sesión."
+
     public static func resolver(_ inputs: RoleInputs) -> Resultado {
         let uid = inputs.uid.trimmed
         let email = inputs.email.trimmed
 
-        // 1) Administrador: es el rol mayor, nunca lo escribe la app.
+        // 1) Administrador: es el rol mayor, y su ficha (si la tuviera) no cambia
+        //    nada: el panel de administración pesa más que una ficha médica.
         if inputs.userRole == .admin {
             return Resultado(resolution: RoleResolution(role: .admin))
         }
 
         // 2) ¿Hay una ficha que corresponda a esta cuenta?
-        if let ficha = inputs.doctors.first(where: { $0.matchesAccount(uid: uid, email: email) }) {
+        if let ficha = RoleResolver.fichaDeLaCuenta(en: inputs.doctors, uid: uid, email: email) {
             let yaVinculadaAlUid = ficha.userId.trimmed == uid
             var reclamar: String?
             if !yaVinculadaAlUid {
@@ -111,5 +115,21 @@ public enum RoleResolver {
         // 4) Un rol ya declarado que no sea médico: administrador ya salió arriba,
         //    así que aquí solo puede quedar paciente (o desconocido ⇒ paciente).
         return Resultado(resolution: RoleResolution(role: .patient))
+    }
+
+    /// Elige la ficha del médico de esta cuenta.
+    ///
+    /// Se prefiere la **coincidencia fuerte** (`userId == uid`) sobre la débil
+    /// (mismo correo): así, si hubiera dos fichas con el mismo correo, gana la
+    /// que el administrador ya vinculó. Si no hay fuerte, se devuelve la débil.
+    static func fichaDeLaCuenta(en doctores: [Doctor],
+                                 uid: String,
+                                 email: String) -> Doctor? {
+        guard let fuerte = doctores.first(where: {
+            $0.isLinked && $0.userId.trimmed == uid.trimmed && !uid.trimmed.isEmpty
+        }) else {
+            return doctores.first { $0.matchesAccount(uid: uid, email: email) }
+        }
+        return fuerte
     }
 }
