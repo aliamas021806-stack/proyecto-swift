@@ -870,29 +870,30 @@ class Demo extends ChangeNotifier {
       role = Role.patient;
       doctorId = '';
 
-      // 2) Perfil: users/{uid}.
+      // 2) Perfil: users/{uid} — se CREA (POST) siempre como «patient».
       //
-      // ⚠️ El `role` se escribe con el rol ELEGIDO, no siempre «patient».
+      // ⚠️ BUG REAL CORREGIDO — «Missing or insufficient permissions» al crear la
+      // cuenta del médico.
       //
-      // Antes se escribía siempre «patient» y el rol real se intentaba corregir
-      // después; pero si esa segunda escritura fallaba (403) el perfil se
-      // quedaba como paciente para siempre —que es exactamente lo que se veía
-      // en Firebase—. Ahora:
+      // El intento anterior escribía el rol elegido ya en este POST:
       //
-      //   · «Soy paciente» → `role: "patient"`.
-      //   · «Soy médico»   → se escribe `role: "doctor"` aquí mismo si el
-      //     servidor lo acepta. Las reglas del proyecto aceptan `role: "doctor"`
-      //     **solo si existe una ficha con este correo** (200 con ficha, 403 sin
-      //     ella), así que si el alta del administrador ya está hecha esto entra
-      //     a la primera y el perfil queda bien desde el principio. Si todavía no
-      //     hay ficha, se queda «patient» y `_vincularFichaMedico()` lo corrige
-      //     en cuanto la ficha exista.
-      final rolFirestore =
-          rolElegido == Role.doctor ? 'doctor' : 'patient';
+      //     POST users/{uid} { role: "doctor" }  → 403 PERMISSION_DENIED
+      //
+      // Comprobado en vivo, con la ficha del médico YA creada por el
+      // administrador y con ese mismo correo:
+      //
+      //     POST users role=doctor   → 403  ← rompía el registro entero
+      //     POST users role=patient  → 200
+      //     PATCH users role=doctor  → 200  ← la vía que sí funciona
+      //
+      // Las reglas solo permiten `role: "patient"` en la CREACIÓN; el rol de
+      // médico se otorga **después**, con un PATCH, y únicamente cuando existe
+      // una ficha con este correo. Por eso aquí se crea siempre como paciente y
+      // `_vincularFichaMedico()` hace la promoción justo al terminar.
       await FirebaseApi.i.setDoc('users', u, {
         'fullName': completo,
         'email': email,
-        'role': rolFirestore,
+        'role': 'patient',
         'createdAt': DateTime.now().millisecondsSinceEpoch,
         if (telefono.trim().isNotEmpty) 'phone': telefono.trim(),
       });

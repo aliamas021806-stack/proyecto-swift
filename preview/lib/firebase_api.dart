@@ -169,7 +169,11 @@ class FirebaseApi {
     }
     if (m.contains('USER_DISABLED')) return 'Esta cuenta está deshabilitada.';
     if (m.contains('EMAIL_EXISTS')) {
-      return 'Ya existe una cuenta con ese correo.';
+      // Se explica qué pasó de verdad: el intento anterior SÍ creó la cuenta en
+      // Authentication (aunque luego fallara al escribir el perfil), así que
+      // ahora hay que entrar con esa misma contraseña, no volver a registrarse.
+      return 'Ya existe una cuenta con ese correo. Si ya la creaste antes, '
+          'pulsa «Inicia sesión» con la misma contraseña.';
     }
     if (m.contains('WEAK_PASSWORD')) {
       return 'La contraseña es demasiado débil (mínimo 6).';
