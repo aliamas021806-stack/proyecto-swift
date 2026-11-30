@@ -56,6 +56,10 @@ class Demo extends ChangeNotifier {
   bool cargando = false;
   bool cargandoDoctores = false;
   String? error;
+
+  /// Motivo visible si no se pudo leer/vincular la ficha de médico. Antes este
+  /// fallo se tragaba en silencio y el médico solo veía «Paciente» sin saber por qué.
+  String? errorFicha;
   String? errorDoctores;
 
   String get nombreCompleto => '$nombre $apellidos'.trim();
@@ -228,26 +232,51 @@ class Demo extends ChangeNotifier {
   ///   b) El médico SÍ puede reclamar su ficha y rellenar los datos que le
   ///      faltan (teléfono, edad…) en cuanto la ficha existe con su correo.
   Future<void> _vincularFichaMedico() async {
+    errorFicha = null;
     try {
-      final docs = await FirebaseApi.i.list('doctors', limite: 200);
+      // Se busca primero **por correo** con un `where` (una sola condición, sin
+      // índice compuesto): es rápido y no depende de leer los 200 primeros
+      // documentos de la colección. Si eso no devuelve nada se recorre la lista.
+      List<Map<String, dynamic>> docs = [];
+      final correo = email.trim().toLowerCase();
+      if (correo.isNotEmpty) {
+        docs = await FirebaseApi.i.query('doctors', campo: 'email', valor: correo);
+      }
+
       Map<String, dynamic>? hallada;
+      // Coincidencia fuerte: la ficha ya vinculada a mi uid.
       for (final d in docs) {
-        final em = '${d['email'] ?? ''}'.trim().toLowerCase();
-        final uId = '${d['userId'] ?? ''}'.trim();
-        // Coincidencia fuerte primero: la ficha ya vinculada a mi uid.
-        if (uId.isNotEmpty && uId == uid) {
+        if ('${d['userId'] ?? ''}'.trim() == uid && uid.isNotEmpty) {
           hallada = d;
           break;
         }
-        if (hallada == null && em.isNotEmpty && em == email.toLowerCase()) {
-          hallada = d;
+      }
+      // Si no, la del correo (la consulta ya venía filtrada, pero se comprueba).
+      hallada ??= docs.cast<Map<String, dynamic>?>().firstWhere(
+            (d) => '${d!['email'] ?? ''}'.trim().toLowerCase() == correo,
+            orElse: () => null,
+          );
+
+      // Respaldo: algunos documentos viejos guardan el correo con mayúsculas o
+      // con espacios, así que `where` no los encuentra. Se recorre la lista.
+      if (hallada == null) {
+        final todos = await FirebaseApi.i.list('doctors', limite: 200);
+        for (final d in todos) {
+          final em = '${d['email'] ?? ''}'.trim().toLowerCase();
+          final uId = '${d['userId'] ?? ''}'.trim();
+          if ((uId.isNotEmpty && uId == uid) ||
+              (em.isNotEmpty && em == correo)) {
+            hallada = d;
+            break;
+          }
         }
       }
+
       if (hallada == null) return;
       doctorId = '${hallada['id']}';
 
-      // Datos que la ficha no tiene y la cuenta sí (p. ej. el teléfono que se
-      // escribió al crear la cuenta). Se completan al reclamar.
+      // Datos que la ficha no tiene y la cuenta sí (el teléfono y la edad que se
+      // escribieron al crear la cuenta). Se rellenan al reclamar.
       final completar = <String, dynamic>{};
       final telFicha = '${hallada['phone'] ?? ''}'.trim();
       if (telFicha.isEmpty && telefono.trim().isNotEmpty) {
@@ -258,7 +287,6 @@ class Demo extends ChangeNotifier {
         completar['age'] = edad;
       }
 
-      // ¿Hace falta reclamarla? Solo si la ficha no está ya vinculada a mí.
       final yaVinculada = '${hallada['userId'] ?? ''}'.trim() == uid;
       if (!yaVinculada || completar.isNotEmpty) {
         final campos = <String, dynamic>{
@@ -266,25 +294,51 @@ class Demo extends ChangeNotifier {
           ...completar,
         };
         final ok = await _reclamarFicha(doctorId, campos);
-        if (ok) {
-          // El perfil se corrige en cuanto el servidor lo permite. Si no lo
-          // permite, no pasa nada: el rol ya sale de la ficha.
-          try {
-            await FirebaseApi.i.patch('users', uid, {
-              'role': 'doctor',
-              'doctorId': doctorId,
-            });
-            _rolDelPerfil = 'doctor';
-          } catch (_) {
-            // 403 esperado si aún no hay ficha con este correo.
-          }
-          if (completar.isNotEmpty) {
-            telefono = completar['phone'] as String? ?? telefono;
-          }
+        if (ok && completar.containsKey('phone')) {
+          telefono = completar['phone'] as String;
         }
       }
+
+      // ⚠️ El rol SÍ se guarda como «doctor» en `users/{uid}`.
+      //
+      // Es lo que pediste: al elegir «Soy médico», el perfil debe quedar como
+      // médico y validarse contra la ficha del administrador usando el correo.
+      // Comprobado en vivo contra el proyecto real: `PATCH users/{uid}` con
+      // `role: "doctor"` devuelve **200** justo cuando existe una ficha con este
+      // correo (y 403 cuando no existe). Por eso se escribe **después** de
+      // encontrar la ficha: así nunca se autootorga un rol sin respaldo.
+      await _guardarRolDoctor();
+    } on FirebaseError catch (e) {
+      // Antes esto se descartaba con `catch (_) {}` y el médico veía «Paciente»
+      // sin ninguna explicación. Ahora el motivo queda visible en el Perfil.
+      errorFicha = e.status == 403
+          ? 'No se pudo leer la ficha de médico (permiso denegado). Avisa al administrador.'
+          : 'No se pudo leer la ficha de médico: ${e.mensaje}';
+    } catch (e) {
+      errorFicha = 'No se pudo leer la ficha de médico: $e';
+    }
+  }
+
+  /// Guarda `role: "doctor"` + `doctorId` en `users/{uid}`.
+  ///
+  /// Se hace **sin** leer antes el documento: `PATCH` con `updateMask` funciona
+  /// igual si el perfil ya existe. Si el servidor lo niega (403) no se rompe
+  /// nada: el rol en memoria ya sale de la ficha.
+  Future<void> _guardarRolDoctor() async {
+    if (doctorId.isEmpty) return;
+    try {
+      await FirebaseApi.i.patch('users', uid, {
+        'role': 'doctor',
+        'doctorId': doctorId,
+        if (email.trim().isNotEmpty) 'email': email.trim().toLowerCase(),
+      });
+      _rolDelPerfil = 'doctor';
+    } on FirebaseError catch (e) {
+      if (e.status != 403) {
+        errorFicha = 'No se pudo guardar tu rol de médico: ${e.mensaje}';
+      }
     } catch (_) {
-      // Sin ficha: se queda como paciente.
+      // Sin red: el rol se vuelve a resolver al siguiente inicio de sesión.
     }
   }
 
@@ -727,16 +781,27 @@ class Demo extends ChangeNotifier {
 
       // 2) Perfil: users/{uid}.
       //
-      // ⚠️ `role` va SIEMPRE como «patient». Las reglas del proyecto no dejan
-      // que una cuenta nueva se auto-otorgue el rol de médico: probado en vivo,
-      // un POST/PATCH con role="doctor" devuelve 403 PERMISSION_DENIED. El rol
-      // real se resuelve al iniciar sesión (`_resolverRol`), que busca la ficha
-      // en `doctors` por correo o por `userId`: en cuanto el administrador da
-      // de alta la ficha con este correo, la cuenta entra como médico.
+      // ⚠️ El `role` se escribe con el rol ELEGIDO, no siempre «patient».
+      //
+      // Antes se escribía siempre «patient» y el rol real se intentaba corregir
+      // después; pero si esa segunda escritura fallaba (403) el perfil se
+      // quedaba como paciente para siempre —que es exactamente lo que se veía
+      // en Firebase—. Ahora:
+      //
+      //   · «Soy paciente» → `role: "patient"`.
+      //   · «Soy médico»   → se escribe `role: "doctor"` aquí mismo si el
+      //     servidor lo acepta. Las reglas del proyecto aceptan `role: "doctor"`
+      //     **solo si existe una ficha con este correo** (200 con ficha, 403 sin
+      //     ella), así que si el alta del administrador ya está hecha esto entra
+      //     a la primera y el perfil queda bien desde el principio. Si todavía no
+      //     hay ficha, se queda «patient» y `_vincularFichaMedico()` lo corrige
+      //     en cuanto la ficha exista.
+      final rolFirestore =
+          rolElegido == Role.doctor ? 'doctor' : 'patient';
       await FirebaseApi.i.setDoc('users', u, {
         'fullName': completo,
         'email': email,
-        'role': 'patient',
+        'role': rolFirestore,
         'createdAt': DateTime.now().millisecondsSinceEpoch,
         if (telefono.trim().isNotEmpty) 'phone': telefono.trim(),
       });

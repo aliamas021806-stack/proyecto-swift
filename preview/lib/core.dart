@@ -349,6 +349,10 @@ class Resumen {
   final int proximas, deHoy;
   const Resumen(this.proximas, this.deHoy);
   static const cero = Resumen(0, 0);
+
+  /// Total de citas pendientes de atender (hoy + futuras). Es el contador que el
+  /// médico usa para saber cuánto trabajo le queda por delante.
+  int get total => proximas + deHoy;
 }
 
 Resumen contarCitas(List<Appointment>? citas, {String? hoy}) {

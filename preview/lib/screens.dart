@@ -1425,6 +1425,27 @@ class _AgendaViewState extends State<AgendaView> {
               'Citas de hoy, en tiempo real desde Firestore',
               style: TextStyle(color: P.textSecondary),
             ),
+            const SizedBox(height: 6),
+            // Aviso explícito: el médico NO ve las citas canceladas.
+            Row(
+              children: [
+                const Icon(Icons.visibility_off_outlined,
+                    size: 14, color: P.textSecondary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Las citas canceladas no aparecen en tu agenda. '
+                    'Solo puedes marcar como atendidas las de hoy; las de '
+                    'próximos días se ven pero no se pueden cerrar.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: P.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
             Row(
               children: [
@@ -2044,6 +2065,19 @@ class ProfileView extends StatelessWidget {
                       color: P.textSecondary,
                     ),
                   ),
+                  // Antes, si la ficha de médico no se podía leer, el usuario solo
+                  // veía «Paciente» y no había forma de saber por qué.
+                  if (Demo.i.errorFicha != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      Demo.i.errorFicha!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: P.error,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2064,16 +2098,18 @@ class ProfileView extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Citas próximas',
-                          style: TextStyle(
+                        Text(
+                          role == Role.doctor ? 'Citas totales' : 'Citas próximas',
+                          style: const TextStyle(
                             fontSize: 12,
                             color: P.textSecondary,
                           ),
                         ),
-                        const Text(
-                          'pendientes futuras',
-                          style: TextStyle(
+                        Text(
+                          role == Role.doctor
+                              ? 'pendientes de atender'
+                              : 'pendientes futuras',
+                          style: const TextStyle(
                             fontSize: 10,
                             color: P.textSecondary,
                           ),
@@ -2096,16 +2132,18 @@ class ProfileView extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Citas totales',
-                          style: TextStyle(
+                        Text(
+                          role == Role.doctor ? 'Para hoy' : 'Citas totales',
+                          style: const TextStyle(
                             fontSize: 12,
                             color: P.textSecondary,
                           ),
                         ),
-                        const Text(
-                          'pendientes de hoy',
-                          style: TextStyle(
+                        Text(
+                          role == Role.doctor
+                              ? 'las que atiendes ahora'
+                              : 'pendientes de hoy',
+                          style: const TextStyle(
                             fontSize: 10,
                             color: P.textSecondary,
                           ),

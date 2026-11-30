@@ -177,6 +177,33 @@ void main() {
       expect(r.proximas, 0);
       expect(r.deHoy, 0);
     });
+
+    // Lo que pide el médico: un contador con las de HOY y otro con el TOTAL
+    // acumulado (hoy + próximas semanas).
+    test('médico: deHoy = las de hoy, total = hoy + futuras', () {
+      final citas = [
+        cita(id: 'a', ownerId: 'u', date: hoy),
+        cita(id: 'b', ownerId: 'u', date: hoy, time: '11:00'),
+        cita(id: 'c', ownerId: 'u', date: manana),
+        cita(id: 'd', ownerId: 'u', date: '2026-12-12'),
+        cita(id: 'e', ownerId: 'u', date: hoy, status: Status.cancelled),
+        cita(id: 'f', ownerId: 'u', date: manana, status: Status.attended),
+      ];
+      final r = contarCitas(citas);
+      expect(r.deHoy, 2);   // solo las pendientes de hoy
+      expect(r.proximas, 2); // mañana + 12 de diciembre
+      expect(r.total, 4);   // hoy + futuras, sin canceladas ni atendidas
+    });
+
+    test('una cita cancelada no aparece en ninguno de los dos contadores', () {
+      final r = contarCitas([
+        cita(id: 'x', ownerId: 'u', date: hoy, status: Status.cancelled),
+        cita(id: 'y', ownerId: 'u', date: manana, status: Status.cancelled),
+      ]);
+      expect(r.deHoy, 0);
+      expect(r.proximas, 0);
+      expect(r.total, 0);
+    });
   });
 
   group('§7.1 Chips', () {
