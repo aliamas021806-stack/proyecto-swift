@@ -80,7 +80,6 @@ func nota(_ s: String) { print("\(gris)       \(s)\(fin)") }
 print("\n== Verificación de Firebase (SOLO LECTURA) ==")
 print("proyecto: \(projectId) · base: \(databaseId)")
 nota("Este programa no escribe nada: ni POST, ni PATCH, ni DELETE.")
-
 guard !apiKey.isEmpty, !apiKey.contains("PEGA_AQUI") else {
     mal("Falta FIREBASE_API_KEY.")
     nota("Copia Firebase.xcconfig.example → Firebase.xcconfig y rellénala,")
@@ -94,12 +93,14 @@ FirebaseConfig.configure(projectId: projectId, apiKey: apiKey,
 // MARK: - 1. Autenticación (Identity Toolkit REST, §5.1)
 
 var idToken = ""
+var uid = ""
 
 if !email.isEmpty, !password.isEmpty {
     let identity = IdentityToolkitService()
     do {
         let cred = try await identity.signIn(email: email, password: password)
         idToken = cred.idToken
+        uid = cred.uid
         ok("Autenticación con \(email)")
         nota("uid = \(cred.uid)")
         nota("idToken recibido (\(cred.idToken.count) caracteres)")
@@ -116,13 +117,19 @@ if !email.isEmpty, !password.isEmpty {
 }
 
 // MARK: - 2. Lectura de Firestore (§11.1: runQuery cuelga de la base)
+//
+// IMPORTANTE: las reglas de este proyecto permiten leer `appointments`,
+// `patients` y `users` SOLO con una consulta filtrada por el propio uid.
+// Un `list()` sin filtro devuelve 403 aunque la sesión sea válida. Por eso
+// aquí se usan las MISMAS consultas que la app real (§6.4 / §11.7).
 
 let store = FirestoreRestService(tokenStore: idToken.isEmpty ? nil : TokenFijo(token: idToken))
 
 var fallosLectura = 0
 var lecturasOk = 0
 
-for coleccion in ["doctors", "specialties", "appointments", "patients", "users"] {
+// Catálogos públicos: los ve cualquier usuario con sesión.
+for coleccion in ["doctors", "specialties"] {
     do {
         let docs = try await store.list(coleccion, limit: 5)
         lecturasOk += 1
@@ -130,14 +137,54 @@ for coleccion in ["doctors", "specialties", "appointments", "patients", "users"]
             aviso("\(coleccion): legible pero 0 documentos visibles")
         } else {
             ok("\(coleccion): \(docs.count) documento(s) legibles")
-            if let primero = docs.first {
-                let campos = (primero.fields ?? [:]).keys.sorted().joined(separator: ", ")
-                nota("campos: \(campos)")
-            }
         }
     } catch {
         fallosLectura += 1
         mal("\(coleccion): \(error)")
+    }
+}
+
+// Colecciones por usuario: se consultan igual que lo hace la app.
+// (`/users/{uid}` y `/patients/{uid}` se leen como DOCUMENTO directo, porque
+// un filtro por `__name__` exige `referenceValue`, no `stringValue`.)
+if !uid.isEmpty {
+    do {
+        let docs = try await store.runQuery(collection: "appointments",
+                                            filters: [.equal("ownerId", uid)])
+        lecturasOk += 1
+        if docs.isEmpty {
+            aviso("appointments de este usuario: 0 citas")
+        } else {
+            ok("appointments de este usuario: \(docs.count) cita(s)")
+        }
+    } catch {
+        fallosLectura += 1
+        mal("appointments filtrado por ownerId: \(error)")
+    }
+
+    for (coleccion, etiqueta) in [("users", "perfil"), ("patients", "expediente")] {
+        if let doc = try? await store.get(coleccion, uid) {
+            ok("\(coleccion)/\(uid) (\(etiqueta)): legible")
+            nota("campos: \((doc.fields ?? [:]).keys.sorted().joined(separator: ", "))")
+        } else {
+            aviso("\(coleccion)/\(uid): sin documento (404 normal si no tiene \(etiqueta))")
+        }
+    }
+
+    // El médico consulta su agenda por `doctorId` (§11.7).
+    // El id real sale del perfil, no del mock.
+    if let perfil = try? await store.get("users", uid),
+       let doctorId = perfil.fields?["doctorId"]?.stringValue,
+       !doctorId.isEmpty {
+        do {
+            let docs = try await store.runQuery(collection: "appointments",
+                                                filters: [.equal("doctorId", doctorId)])
+            ok("agenda del médico (doctorId=\(doctorId)): \(docs.count) cita(s)")
+        } catch {
+            mal("agenda por doctorId=\(doctorId): \(error)")
+        }
+    } else {
+        nota("Sin doctorId en el perfil: no es médico (o aún no tiene ficha).")
     }
 }
 
@@ -149,11 +196,12 @@ if !idToken.isEmpty {
         "patientAge", "date", "time", "status", "reason", "createdAt",
     ]
     do {
-        let docs = try await store.list("appointments", limit: 3)
+        let docs = try await store.runQuery(collection: "appointments",
+                                            filters: [.equal("ownerId", uid)])
         if docs.isEmpty {
-            aviso("appointments: sin documentos para comparar el esquema")
+            aviso("appointments: sin citas de este usuario para comparar")
         }
-        for doc in docs {
+        for doc in docs.prefix(3) {
             let f = doc.fields ?? [:]
             let campos = Set(f.keys)
             let faltan = esperados.subtracting(campos)

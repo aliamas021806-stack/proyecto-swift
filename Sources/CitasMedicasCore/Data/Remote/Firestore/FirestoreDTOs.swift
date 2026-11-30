@@ -230,17 +230,33 @@ public struct StructuredQuery: Codable, Sendable, Equatable {
             self.compositeFilter = compositeFilter
         }
 
+        public init(fieldFilter: FieldFilter) {
+            self.fieldFilter = fieldFilter
+        }
+
         public static func and(_ filters: [FieldFilter]) -> QueryFilter {
             QueryFilter(compositeFilter: CompositeFilter(op: "AND", filters: filters))
+        }
+
+        /// Un único filtro, sin envolver en `compositeFilter`: `where: .single(...)`.
+        public static func single(_ filter: FieldFilter) -> QueryFilter {
+            QueryFilter(fieldFilter: filter)
         }
     }
 
     public struct CompositeFilter: Codable, Sendable, Equatable {
         public var op: String               // "AND"
-        public var filters: [FieldFilter]
+        /// ⚠️ BUG REAL CORREGIDO: cada elemento de `filters` debe ser un
+        /// `QueryFilter` (`{"fieldFilter": {...}}`). Antes el array era de
+        /// `FieldFilter`, así que se serializaba `{"field":..., "op":...}`
+        /// suelto y Firestore respondía
+        /// 400 «Unknown name "field" at filters[0]» → la app lo disfrazaba de
+        /// «no hay citas» y Mis Citas salía vacía aunque hubiera datos.
+        public var filters: [QueryFilter]
+
         public init(op: String = "AND", filters: [FieldFilter]) {
             self.op = op
-            self.filters = filters
+            self.filters = filters.map { QueryFilter(fieldFilter: $0) }
         }
     }
 

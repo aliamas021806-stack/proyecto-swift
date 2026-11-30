@@ -18,6 +18,14 @@ public enum AppointmentStatus: String, Codable, Sendable, CaseIterable {
     // MARK: - Normalización de lectura
 
     /// Normaliza `"no_show"`, `"No Show"`, `"NOSHOW"`… al mismo caso.
+    ///
+    /// ⚠️ BUG REAL CORREGIDO — la app Android escribe **`Completed`** cuando el
+    /// médico marca la cita como atendida, pero aquí no existía ese alias: caía
+    /// en el valor por defecto (`.confirmed`) y la cita ya atendida seguía
+    /// contando como **pendiente**, así que aparecía en «Pendientes de atender»
+    /// y se podía volver a cerrar. Ahora `Completed`/`Complete`/`Done` ⇒
+    /// `.attended`.
+    ///
     /// **Cualquier valor desconocido ⇒ `.confirmed`**: una cita nunca se da por
     /// atendida por accidente.
     public init(fromFirestore raw: String?) {
@@ -27,6 +35,21 @@ public enum AppointmentStatus: String, Codable, Sendable, CaseIterable {
             .replacingOccurrences(of: "-", with: "")
             .trimmed
             .lowercased()
+
+        // Alias que usa la app Android (§3.2 ampliado).
+        switch limpio {
+        case "completed", "complete", "done":
+            self = .attended
+            return
+        case "noshow", "absent", "missed":
+            self = .noShow
+            return
+        case "canceled", "cancelled":
+            self = .cancelled
+            return
+        default:
+            break
+        }
 
         if let encontrado = AppointmentStatus.allCases.first(where: {
             $0.rawValue.lowercased() == limpio

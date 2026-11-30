@@ -123,7 +123,12 @@ public final class FirestoreRestService: @unchecked Sendable {
                                                            from: respuesta.data)
         } catch {
             if respuesta.status == 404 { return [] }
-            throw APIError.decodificacion
+            // ⚠️ BUG REAL CORREGIDO: antes cualquier respuesta no decodificable
+            // se devolvía como lista vacía, así que un HTTP 400 (payload mal
+            // formado) se disfrazaba de «no hay citas» y rompía §6.4 sin que
+            // nadie se enterara. Ahora se propaga el error de Firestore.
+            throw APIError.firestore(status: respuesta.status,
+                                     message: Self.errorMessage(from: respuesta.data))
         }
         return resultados.compactMap { $0.document }.filter { !$0.isEmptyResult }
     }
