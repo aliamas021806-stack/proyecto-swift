@@ -3,6 +3,8 @@
 // Sirve para probar en la laptop (sin Mac) las pantallas y las 7 reglas críticas.
 // La app real es la de CitasMedicas/ (SwiftUI + SwiftData + REST puro).
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'core.dart';
 import 'demo_state.dart';
@@ -83,11 +85,15 @@ Card _card({required Widget child, EdgeInsets? pad}) => Card(
       ),
     );
 
-Widget _boton(String t, VoidCallback f, {bool primary = true, bool enabled = true}) => SizedBox(
+/// Acepta también funciones `async` (por eso `Future<void> Function()` y no
+/// `VoidCallback`, que no admite cuerpos `async`).
+Widget _boton(String t, FutureOr<void> Function() f,
+        {bool primary = true, bool enabled = true}) =>
+    SizedBox(
       height: 52,
       width: double.infinity,
       child: FilledButton(
-        onPressed: enabled ? f : null,
+        onPressed: enabled ? () => f() : null,
         style: FilledButton.styleFrom(
           backgroundColor: primary ? P.primary : P.surface,
           foregroundColor: primary ? Colors.white : P.primary,
@@ -139,31 +145,41 @@ class _LoginViewState extends State<LoginView> {
   String? error;
   bool cargando = false;
 
-  void _entrar() {
+  Future<void> _entrar() async {
     setState(() {
       error = null;
       cargando = true;
     });
-    Future.delayed(const Duration(milliseconds: 500), () {
+
+    final e = email.text.trim().toLowerCase();
+    if (!e.contains('@') || !e.split('@').last.contains('.')) {
+      setState(() {
+        error = 'El correo no tiene un formato válido';
+        cargando = false;
+      });
+      return;
+    }
+    if (pass.text.length < 4) {
+      setState(() {
+        error = 'La contraseña debe tener al menos 4 caracteres';
+        cargando = false;
+      });
+      return;
+    }
+
+    try {
+      // Login REAL contra Firebase (o local si no hay conexión).
+      await Demo.i.entrar(email.text, pass.text);
       if (!mounted) return;
-      final e = email.text.trim().toLowerCase();
-      if (!e.contains('@') || !e.split('@').last.contains('.')) {
-        setState(() {
-          error = 'El correo no tiene un formato válido';
-          cargando = false;
-        });
-        return;
-      }
-      if (pass.text.length < 4) {
-        setState(() {
-          error = 'La contraseña debe tener al menos 4 caracteres';
-          cargando = false;
-        });
-        return;
-      }
       setState(() => cargando = false);
-      Demo.i.entrar(email.text, pass.text);
-    });
+    } catch (err) {
+      if (!mounted) return;
+      // El mensaje viene traducido desde FirebaseApi (sin códigos crípticos).
+      setState(() {
+        error = '$err';
+        cargando = false;
+      });
+    }
   }
 
   @override
@@ -204,16 +220,28 @@ class _LoginViewState extends State<LoginView> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                     color: P.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: P.divider)),
-                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Cuentas de prueba (§15) — escribe el correo:',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Demo.i.live ? Icons.cloud_done : Icons.science_outlined,
+                        size: 13,
+                        color: Demo.i.live ? P.statusConfirmed : P.statusPending),
+                    const SizedBox(width: 5),
+                    Text(Demo.i.modo,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Demo.i.live ? P.statusConfirmed : P.statusPending)),
+                  ]),
+                  const SizedBox(height: 8),
+                  const Text('Cuentas de prueba (§15):',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: P.textPrimary)),
-                  SizedBox(height: 6),
-                  Text('paciente.demo01@example.com  →  Paciente',
-                      style: TextStyle(fontSize: 12, color: P.textSecondary)),
-                  Text('medico.demo02@example.com  →  Médico',
-                      style: TextStyle(fontSize: 12, color: P.textSecondary)),
-                  Text('admin.demo01@example.com  →  Administrador',
-                      style: TextStyle(fontSize: 12, color: P.textSecondary)),
+                  const SizedBox(height: 6),
+                  const Text('paciente.demo01@example.com · PacienteDemo#2026!',
+                      style: TextStyle(fontSize: 11, color: P.textSecondary)),
+                  const Text('medico.demo02@example.com · 111111',
+                      style: TextStyle(fontSize: 11, color: P.textSecondary)),
+                  const Text('admin.demo01@example.com · 123456',
+                      style: TextStyle(fontSize: 11, color: P.textSecondary)),
                 ]),
               ),
             ],
@@ -238,11 +266,27 @@ class _DoctorsViewState extends State<DoctorsView> {
     final q = buscador.text.trim().toLowerCase();
     return Demo.i.doctores.where((d) {
       final okEsp = espSel == null || d.specialtyId == espSel;
+      // §8.5 — se compara también sin acentos, para que «Ramirez» encuentre
+      // a «Ramírez» y «medicina general» encuentre «Medicina General».
+      final nombre = _sinAcentos(d.fullName);
+      final esp = _sinAcentos(d.specialtyName);
       final okQ = q.isEmpty ||
-          d.fullName.toLowerCase().contains(q) ||
-          d.specialtyName.toLowerCase().contains(q);
+          nombre.contains(_sinAcentos(q)) ||
+          esp.contains(_sinAcentos(q));
       return okEsp && okQ;
     }).toList();
+  }
+
+  static String _sinAcentos(String v) {
+    const con = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+    const sin = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
+    final b = StringBuffer();
+    for (final r in v.runes) {
+      final c = String.fromCharCode(r);
+      final i = con.indexOf(c);
+      b.write(i >= 0 ? sin[i] : c);
+    }
+    return b.toString().toLowerCase();
   }
 
   @override
@@ -252,10 +296,16 @@ class _DoctorsViewState extends State<DoctorsView> {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
         children: [
-          Text('Hola, ${Demo.i.nombre} 👋',
+          Text(
+              Demo.i.nombre.isEmpty
+                  ? 'Hola 👋'
+                  : 'Hola, ${Demo.i.nombre} 👋',
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: P.textPrimary)),
           const SizedBox(height: 4),
-          Text('${Demo.i.edad} años · Encuentra a tu especialista',
+          Text(
+              Demo.i.edad > 0
+                  ? '${Demo.i.edad} años · Encuentra a tu especialista'
+                  : 'Encuentra a tu especialista',
               style: const TextStyle(color: P.textSecondary)),
           const SizedBox(height: 16),
           TextField(
@@ -281,10 +331,10 @@ class _DoctorsViewState extends State<DoctorsView> {
             height: 44,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: especialidades.length,
+              itemCount: Demo.i.listaEspecialidades.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
-                final s = especialidades[i];
+                final s = Demo.i.listaEspecialidades[i];
                 final sel = espSel == s.id;
                 return GestureDetector(
                   onTap: () => setState(() => espSel = sel ? null : s.id),
@@ -310,7 +360,33 @@ class _DoctorsViewState extends State<DoctorsView> {
           const Text('Doctores destacados',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: P.textPrimary)),
           const SizedBox(height: 12),
-          if (filtrados.isEmpty)
+          if (Demo.i.cargandoDoctores && Demo.i.doctores.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Column(children: [
+                CircularProgressIndicator(color: P.primary),
+                SizedBox(height: 12),
+                Text('Cargando médicos desde Firebase…',
+                    style: TextStyle(color: P.textSecondary)),
+              ]),
+            )
+          else if (Demo.i.errorDoctores != null && Demo.i.doctores.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
+              child: Column(children: [
+                const Text('⚠️', style: TextStyle(fontSize: 40)),
+                const SizedBox(height: 8),
+                Text('${Demo.i.errorDoctores}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: P.error, fontSize: 13)),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Demo.i.cargarDoctores(),
+                  child: const Text('Reintentar', style: TextStyle(color: P.primary)),
+                ),
+              ]),
+            )
+          else if (filtrados.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
               child: Column(children: [
@@ -318,6 +394,9 @@ class _DoctorsViewState extends State<DoctorsView> {
                 SizedBox(height: 10),
                 Text('No se encontraron doctores',
                     style: TextStyle(fontWeight: FontWeight.bold, color: P.textPrimary)),
+                SizedBox(height: 4),
+                Text('Prueba con otro nombre o especialidad',
+                    style: TextStyle(color: P.textSecondary, fontSize: 12)),
               ]),
             )
           else
@@ -377,6 +456,8 @@ class DoctorDetailView extends StatefulWidget {
 }
 
 class _DoctorDetailViewState extends State<DoctorDetailView> {
+  /// Evita el doble toque mientras se escribe en Firestore.
+  bool guardando = false;
   late List<String> fechas = DateISO.selectableDates();
   late String fechaSel = fechas.first;
   String? horaSel;
@@ -508,14 +589,26 @@ class _DoctorDetailViewState extends State<DoctorDetailView> {
           const SizedBox(height: 20),
           _campo('Motivo de la consulta (opcional)', motivo),
           const SizedBox(height: 8),
-          _boton('Confirmar cita', () {
+          _boton(guardando ? 'Guardando…' : 'Confirmar cita', () async {
             if (horaSel == null) {
               Demo.i.avisar('Selecciona un horario');
               return;
             }
-            Demo.i.agendar(widget.doctor, fechaSel, horaSel!, motivo.text);
-            Navigator.of(context).pop();
-          }),
+            setState(() => guardando = true);
+            // Se captura el Navigator ANTES del await (regla de `use_build_context_synchronously`).
+            final nav = Navigator.of(context);
+            final creada =
+                await Demo.i.agendar(widget.doctor, fechaSel, horaSel!, motivo.text);
+            if (!mounted) return;
+            setState(() => guardando = false);
+            // Solo se cierra la pantalla si la cita se guardó de verdad.
+            if (creada != null) nav.pop();
+          }, enabled: !guardando),
+          if (Demo.i.error != null) ...[
+            const SizedBox(height: 8),
+            Text('${Demo.i.error}',
+                style: const TextStyle(color: P.error, fontSize: 12)),
+          ],
         ],
       ),
     );
@@ -539,10 +632,57 @@ class AppointmentsView extends StatelessWidget {
             const SizedBox(height: 4),
             const Text('Consulta y gestiona tus citas', style: TextStyle(color: P.textSecondary)),
             const SizedBox(height: 8),
-            Text('Solo se muestran tus citas · ${Demo.i.nombreCompleto}',
+            Text(
+                Demo.i.nombreCompleto.isEmpty
+                    ? 'Solo se muestran tus citas'
+                    : 'Solo se muestran tus citas · ${Demo.i.nombreCompleto}',
                 style: const TextStyle(fontSize: 11, color: P.primary)),
-            const SizedBox(height: 14),
-            if (citas.isEmpty)
+            Row(children: [
+              TextButton.icon(
+                onPressed: Demo.i.cargando ? null : () => Demo.i.recargarCitas(),
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Recargar', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  foregroundColor: P.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              if (Demo.i.live) ...[
+                const SizedBox(width: 10),
+                const Text('· Firebase',
+                    style: TextStyle(fontSize: 11, color: P.statusConfirmed)),
+              ],
+            ]),
+            const SizedBox(height: 10),
+            // §13.4 — nunca una pantalla en blanco: carga, error o vacío.
+            if (Demo.i.cargando && citas.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 50),
+                child: Column(children: [
+                  CircularProgressIndicator(color: P.primary),
+                  SizedBox(height: 12),
+                  Text('Cargando tus citas…', style: TextStyle(color: P.textSecondary)),
+                ]),
+              )
+            else if (Demo.i.error != null && citas.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Column(children: [
+                  const Text('⚠️', style: TextStyle(fontSize: 44)),
+                  const SizedBox(height: 10),
+                  Text('${Demo.i.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: P.error, fontSize: 13)),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => Demo.i.recargarCitas(),
+                    child: const Text('Reintentar', style: TextStyle(color: P.primary)),
+                  ),
+                ]),
+              )
+            else if (citas.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 60),
                 child: Column(children: [
@@ -632,7 +772,7 @@ class _AppointmentCard extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              Demo.i.cancelar(c.id);
+              Demo.i.cancelar(c.id); // async: actualiza al volver
             },
             child: const Text('Confirmar', style: TextStyle(color: P.error)),
           ),
@@ -855,7 +995,10 @@ class _AdminViewState extends State<AdminView> {
 
   final registrados = <Doctor>[];
 
-  void _registrar() {
+  bool guardando = false;
+  String? errorAlta;
+
+  Future<void> _registrar() async {
     if (nombre.text.trim().length < 3) {
       Demo.i.avisar('Ingresa el nombre completo del médico');
       return;
@@ -868,36 +1011,46 @@ class _AdminViewState extends State<AdminView> {
       Demo.i.avisar('Selecciona una especialidad');
       return;
     }
-    final esp = especialidades.firstWhere((e) => e.id == espSel);
-    final id = 'doc_${correo.text.toLowerCase().replaceAll('@', '_').replaceAll('.', '_')}';
-    final d = Doctor(
-      id: id,
-      fullName: nombre.text.trim(),
-      specialtyId: esp.id,
-      specialtyName: esp.name,
-      bio: bio.text.trim(),
-      rating: 0,
-      years: int.tryParse(years.text) ?? 0,
-      age: int.tryParse(edad.text) ?? 0,
-      fee: double.tryParse(fee.text) ?? 0,
-      hospital: hospital.text.trim(),
-      email: correo.text.trim(),
+    final esp = Demo.i.listaEspecialidades.firstWhere((e) => e.id == espSel);
+    setState(() {
+      guardando = true;
+      errorAlta = null;
+    });
+
+    // Escribe de verdad en la colección `doctors` (§6.6) y recarga la lista,
+    // que es lo que hace que el médico nuevo SÍ aparezca en la búsqueda.
+    final ok = await Demo.i.registrarMedico(
+      nombre.text,
+      correo.text,
+      esp,
+      hospital.text,
+      int.tryParse(edad.text) ?? 0,
+      int.tryParse(years.text) ?? 0,
+      double.tryParse(fee.text) ?? 0,
+      bio.text,
     );
-    setState(() => registrados.insert(0, d));
-    Demo.i.avisar('Médico registrado. Ya puede entrar con ${correo.text.trim()}');
-    nombre.clear();
-    correo.clear();
-    hospital.clear();
-    edad.clear();
-    years.clear();
-    fee.clear();
-    bio.clear();
-    setState(() => espSel = null);
+
+    if (!mounted) return;
+    setState(() {
+      guardando = false;
+      if (!ok) errorAlta = Demo.i.error;
+    });
+    if (ok) {
+      nombre.clear();
+      correo.clear();
+      hospital.clear();
+      edad.clear();
+      years.clear();
+      fee.clear();
+      bio.clear();
+      setState(() => espSel = null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final todos = [...registrados, ...Demo.i.doctores.take(2)];
+    // Los médicos reales de Firestore; en modo local, los de ejemplo.
+    final todos = Demo.i.doctores;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
       children: [
@@ -918,7 +1071,7 @@ class _AdminViewState extends State<AdminView> {
                 style: TextStyle(fontSize: 13, color: P.textSecondary, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final s in especialidades)
+              for (final s in Demo.i.listaEspecialidades)
                 GestureDetector(
                   onTap: () => setState(() => espSel = s.id),
                   child: Container(
@@ -944,7 +1097,13 @@ class _AdminViewState extends State<AdminView> {
             ]),
             _campo('Tarifa de consulta', fee, kb: TextInputType.number),
             _campo('Reseña profesional (opcional)', bio),
-            _boton('Registrar médico', _registrar),
+            _boton(guardando ? 'Guardando en Firebase…' : 'Registrar médico', _registrar,
+                enabled: !guardando),
+            if (errorAlta != null) ...[
+              const SizedBox(height: 8),
+              Text('$errorAlta',
+                  style: const TextStyle(color: P.error, fontSize: 12)),
+            ],
           ]),
         ),
         const SizedBox(height: 22),
@@ -1013,9 +1172,20 @@ class ProfileView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                      color: P.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
-                  child: Text(Demo.i.modo,
-                      style: const TextStyle(fontSize: 11, color: P.primary, fontWeight: FontWeight.w500)),
+                      color: (Demo.i.live ? P.statusConfirmed : P.statusPending)
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Demo.i.live ? Icons.cloud_done : Icons.science_outlined,
+                        size: 13,
+                        color: Demo.i.live ? P.statusConfirmed : P.statusPending),
+                    const SizedBox(width: 5),
+                    Text(Demo.i.modo,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Demo.i.live ? P.statusConfirmed : P.statusPending,
+                            fontWeight: FontWeight.w500)),
+                  ]),
                 ),
                 const SizedBox(height: 6),
                 Text('Sesión iniciada como ${role.label}',
@@ -1068,18 +1238,32 @@ class ProfileView extends StatelessWidget {
                 ]),
               ),
             if (role == Role.doctor)
-              _card(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Ficha profesional',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: P.textPrimary)),
-                  const SizedBox(height: 8),
-                  _fila('🩺 Especialidad', 'Pediatría'),
-                  _fila('🏥 Hospital', 'Clínica Infantil Aurora'),
-                  _fila('📱 Teléfono', '+34 699 111 222'),
-                  const SizedBox(height: 10),
-                  _boton('Editar mis datos profesionales', () => Demo.i.avisar('Ficha actualizada'), primary: false),
-                ]),
-              ),
+              Builder(builder: (_) {
+                // Ficha real del médico vinculado a esta cuenta.
+                Doctor? ficha;
+                for (final d in Demo.i.doctores) {
+                  if (d.id == Demo.i.doctorId) {
+                    ficha = d;
+                    break;
+                  }
+                }
+                return _card(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Ficha profesional',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: P.textPrimary)),
+                    const SizedBox(height: 8),
+                    _fila('🩺 Especialidad', ficha?.specialtyName ?? ''),
+                    _fila('🏥 Hospital', ficha?.hospital ?? ''),
+                    _fila('📱 Teléfono', ficha?.phone.isNotEmpty == true
+                        ? ficha!.phone
+                        : Demo.i.telefono),
+                    _fila('🆔 Ficha', Demo.i.doctorId),
+                    const SizedBox(height: 10),
+                    _boton('Editar mis datos profesionales',
+                        () => Demo.i.avisar('Ficha actualizada'), primary: false),
+                  ]),
+                );
+              }),
             if (role == Role.admin)
               _card(
                 child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -75,30 +75,38 @@ final class AppContainer {
         self.context = ModelContext(container)
         self.session = SessionStore(defaults: UserDefaults.standard)
 
-        let efectivo: IdentityToolkitService?
-        let firestoreEfectivo: FirestoreRestService?
-
         if FirebaseConfig.isEnabled {
-            let identityService = IdentityToolkitService()
-            let tokenProvider = KeychainTokenStore(identityToolkit: identityService)
+            // ⚠️ BUG REAL CORREGIDO — «no se comunica con la base de datos».
+            // Antes: `IdentityToolkitService()` se creaba SIN `tokenStore`, así
+            // que `tokenStore?.save(...)` era un no-op: el idToken NUNCA se
+            // guardaba, `FirestoreRestService` salía sin Bearer y todas las
+            // lecturas/escrituras caían en 403. La app seguía en modo demo
+            // (MockData) y por eso «no pasaba nada».
+            //
+            // El orden importa: primero los tokens, luego el servicio de auth
+            // ya conectado al llavero.
+            let tokenProvider = KeychainTokenStore()
             self.tokenStore = tokenProvider
-            efectivo = identityService
-            firestoreEfectivo = FirestoreRestService(tokenStore: tokenProvider)
-            self.firestore = firestoreEfectivo
+
+            let identityService = IdentityToolkitService(tokenStore: tokenProvider)
+            tokenProvider.conectar(identityToolkit: identityService)
+
+            let firestore = FirestoreRestService(tokenStore: tokenProvider)
+            self.firestore = firestore
             self.identity = identityService
 
-            self.auth = AuthRepositoryImpl(service: identityService, session: session)
-            self.doctors = FirestoreDoctorRepository(service: firestoreEfectivo!)
-            self.patients = FirestorePatientRepository(service: firestoreEfectivo!)
-            self.roles = FirestoreRoleRepository(service: firestoreEfectivo!)
+            self.auth = AuthRepositoryImpl(service: identityService,
+                                           session: session,
+                                           tokenStore: tokenProvider)
+            self.doctors = FirestoreDoctorRepository(service: firestore)
+            self.patients = FirestorePatientRepository(service: firestore)
+            self.roles = FirestoreRoleRepository(service: firestore)
             self.appointments = AppointmentRepositoryImpl(context: context,
-                                                          remote: firestoreEfectivo,
+                                                          remote: firestore,
                                                           tokenStore: tokenProvider)
         } else {
             // MODO DEMO (§4): sin credenciales la app es totalmente navegable.
             self.tokenStore = KeychainTokenStore()
-            efectivo = nil
-            firestoreEfectivo = nil
             self.firestore = nil
             self.identity = nil
 
@@ -110,7 +118,6 @@ final class AppContainer {
             // Semilla del modo demo, una sola vez: cada cita con su ownerId.
             self.appointments.sembrarDemoSiHaceFalta()
         }
-        _ = (efectivo, firestoreEfectivo)
     }
 
     // MARK: - Casos de uso

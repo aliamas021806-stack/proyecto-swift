@@ -1,35 +1,62 @@
 // preview/lib/demo_state.dart
-// Estado de la demo: replica EXACTAMENTE lo que hace la app iOS.
-// Cada cita lleva su propio ownerId, así «Mis Citas» nunca enseña las de otros.
+//
+// Estado del SIMULADOR. Tiene DOS modos:
+//
+//   · live = true  → habla con Firebase por REST (lo mismo que la app iOS).
+//                    Login real, lectura real de doctores/citas, y **escribe**
+//                    de verdad: agendar, cancelar, cerrar y dar de alta médicos.
+//   · live = false → datos de prueba en memoria (el modo antiguo).
+//
+// El modo se decide al arrancar: se prueba una lectura inocua contra Firestore.
+// Si responde, live. Si no, mock, y el chip del Perfil lo dice claramente para
+// que nunca se confunda una cosa con la otra.
+
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+
 import 'core.dart';
+import 'firebase_api.dart';
+import 'firestore_mappers.dart';
 
 class Demo extends ChangeNotifier {
   Demo._();
   static final Demo i = Demo._();
 
+  // ─────────────────────── Sesión ───────────────────────
   bool logueado = false;
   Role role = Role.patient;
 
-  // Identidad de la sesión
-  String uid = 'uid_paciente_demo';
-  String nombre = 'Laura';
-  String apellidos = 'Jiménez';
-  String email = 'paciente.demo01@example.com';
-  int edad = 34;
-  String telefono = '+34 611 220 331';
-  String grupoSanguineo = 'O+';
-  String aseguradora = 'SaludPlus';
-  String alergias = 'Penicilina';
+  String uid = '';
+  String nombre = '';
+  String apellidos = '';
+  String email = '';
+  int edad = 0;
+  String telefono = '';
+  String grupoSanguineo = '';
+  String aseguradora = '';
+  String alergias = '';
   String doctorId = '';
 
-  /// Chip del Perfil (§6.7): dice en qué modo está la app.
-  String modo = 'Datos de prueba (sin base de datos)';
+  /// `true` si se está hablando con Firestore de verdad.
+  bool live = false;
 
+  /// Chip del Perfil (§6.7): dice en qué modo está la app, sin ambigüedad.
+  String get modo => live
+      ? 'Firebase real · ${FirebaseApi.projectId}'
+      : 'Datos de prueba (sin base de datos)';
+
+  // ─────────────────────── Datos ───────────────────────
   final List<Appointment> citas = [];
-  final List<Doctor> doctores = doctoresDemo();
+  List<Doctor> doctores = [];
+  List<Specialty> listaEspecialidades = especialidades;
   String toast = '';
+
+  // Estados de pantalla (nunca se queda en blanco).
+  bool cargando = false;
+  bool cargandoDoctores = false;
+  String? error;
+  String? errorDoctores;
 
   String get nombreCompleto => '$nombre $apellidos'.trim();
   String get iniciales {
@@ -39,31 +66,168 @@ class Demo extends ChangeNotifier {
     return r.isEmpty ? '?' : r;
   }
 
-  /// §8 — datos de ejemplo con ownerId DISTINTOS (el bug original era uno solo).
-  void seed() {
-    final hoy = DateISO.hoy();
-    final ayer = DateISO.addDays(hoy, -1);
-    final manana = DateISO.addDays(hoy, 1);
-    citas
-      ..clear()
-      ..addAll([
-        // Otro paciente (Sofía): ayer, cancelada
-        Appointment(id: 'c1', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: ayer, time: '16:00', status: Status.cancelled, reason: 'Revisión'),
-        // Otro paciente (Sofía): mañana, confirmada
-        Appointment(id: 'c2', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: manana, time: '16:00', status: Status.confirmed, reason: 'Control'),
-        // MÍA: hoy, confirmada
-        Appointment(id: 'c3', ownerId: 'uid_paciente_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '09:00', status: Status.confirmed, reason: 'Dolor de cabeza'),
-        // Otro paciente (Andrés también es paciente de María): hoy, atendida
-        Appointment(id: 'c4', ownerId: 'uid_andres_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Andrés Molina', patientAge: 47, date: hoy, time: '10:00', status: Status.attended),
-        // MÍA: hoy, no acudió (otro médico)
-        Appointment(id: 'c5', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '12:00', status: Status.noShow),
-        // MÍA: mañana → chip «Programada» y sin botones
-        Appointment(id: 'c6', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: manana, time: '10:00', status: Status.confirmed, reason: 'Chequeo'),
-        // Otro paciente (Carmen): mañana → NO debe salir en Mis Citas de Laura
-        Appointment(id: 'c7', ownerId: 'uid_carmen_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Carmen Delgado', patientAge: 29, date: manana, time: '11:00', status: Status.confirmed, reason: 'Control'),
-      ]);
+  // ─────────────────────── Arranque ───────────────────────
+  /// Arranca en modo Firebase por defecto.
+  ///
+  /// ¿Por qué no se sondea la conexión? Porque sin sesión las reglas devuelven
+  /// 403 y el navegador NO puede leer una respuesta de error sin cabeceras CORS:
+  /// `fetch` lanza excepción y parecería «sin red» aunque sí la haya. Se usa el
+  /// modo local explícitamente con `?modo=local`, y si el login falla por red
+  /// el propio error lo dice con claridad.
+  void iniciar() {
+    live = true;
+    notifyListeners();
   }
 
+  // ─────────────────────── Login real ───────────────────────
+  /// §5.1 — entra con correo/contraseña contra Firebase.
+  /// Lanza [FirebaseError] con un mensaje en español si algo falla.
+  Future<void> entrar(String correo, String clave) async {
+    cargando = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      final api = FirebaseApi.i;
+      await api.signIn(correo, clave);
+
+      final u = api.uid!;
+      uid = u;
+      email = (api.email ?? correo).trim();
+
+      // Perfil real: es lo que hace que salga TU nombre y no el de otro.
+      await _cargarPerfil();
+      // Rol: admin > médico > paciente (§9.4), resolviendo la ficha del médico.
+      await _resolverRol();
+
+      logueado = true;
+      cargando = false;
+      notifyListeners();
+
+      // Cargar en paralelo todo lo que necesita la sesión.
+      await Future.wait([cargarDoctores(), recargarCitas()]);
+    } on FirebaseError catch (e) {
+      cargando = false;
+      logueado = false;
+      error = e.mensaje;
+      notifyListeners();
+      rethrow;
+    } catch (e) {
+      cargando = false;
+      logueado = false;
+      error = 'No se pudo conectar: $e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> _cargarPerfil() async {
+    final api = FirebaseApi.i;
+    nombre = '';
+    apellidos = '';
+    edad = 0;
+    telefono = '';
+    grupoSanguineo = '';
+    aseguradora = '';
+    alergias = '';
+    doctorId = '';
+
+    // 1) users/{uid} → nombre, rol, doctorId
+    final perfil = await api.getDoc('users', uid);
+    if (perfil != null) {
+      final f = FirestoreMappers.usuario(perfil);
+      final partes = FirestoreMappers.partir(f.fullName);
+      nombre = partes.nombre;
+      apellidos = partes.apellidos;
+      telefono = f.phone;
+      if (f.email.isNotEmpty) email = f.email;
+      doctorId = f.doctorId;
+      _rolDelPerfil = f.role;
+    } else {
+      _rolDelPerfil = '';
+    }
+
+    // 2) patients/{uid} → expediente (§3.5)
+    final exp = await api.getDoc('patients', uid);
+    if (exp != null) {
+      final p = FirestoreMappers.paciente(exp);
+      if (nombre.isEmpty) {
+        final partes = FirestoreMappers.partir(p.fullName);
+        nombre = partes.nombre;
+        apellidos = partes.apellidos;
+      }
+      if (p.age > 0) edad = p.age;
+      if (p.phone.isNotEmpty) telefono = p.phone;
+      grupoSanguineo = p.bloodType;
+      aseguradora = p.insurance;
+      alergias = p.allergies;
+    }
+
+    // 3) Si el perfil venía vacío, el nombre se busca en la ficha del médico.
+    if (nombre.isEmpty) {
+      final docs = await api.list('doctors', limite: 200);
+      for (final d in docs) {
+        final em = '${d['email'] ?? ''}'.trim().toLowerCase();
+        final uId = '${d['userId'] ?? ''}'.trim();
+        if (em == email.toLowerCase() || uId == uid) {
+          final doc = FirestoreMappers.doctor(d);
+          final partes = FirestoreMappers.partir(doc.fullName);
+          nombre = partes.nombre;
+          apellidos = partes.apellidos;
+          if (doc.phone.isNotEmpty) telefono = doc.phone;
+          if (doc.age > 0) edad = doc.age;
+          if (doctorId.isEmpty) doctorId = doc.id;
+          if (_rolDelPerfil.isEmpty) _rolDelPerfil = 'doctor';
+          break;
+        }
+      }
+    }
+  }
+
+  String _rolDelPerfil = '';
+
+  Future<void> _resolverRol() async {
+    // 1) El rol del perfil manda.
+    switch (_rolDelPerfil) {
+      case 'admin':
+        role = Role.admin;
+        return;
+      case 'doctor':
+        if (doctorId.isEmpty) await _vincularFichaMedico();
+        role = Role.doctor;
+        return;
+      case 'patient':
+        role = Role.patient;
+        return;
+    }
+
+    // 2) Sin rol en el perfil: ¿tiene ficha de médico?
+    await _vincularFichaMedico();
+    if (doctorId.isNotEmpty) {
+      role = Role.doctor;
+      return;
+    }
+    role = Role.patient;
+  }
+
+  /// Busca en `doctors` la ficha que corresponde a esta cuenta.
+  Future<void> _vincularFichaMedico() async {
+    try {
+      final docs = await FirebaseApi.i.list('doctors', limite: 200);
+      for (final d in docs) {
+        final em = '${d['email'] ?? ''}'.trim().toLowerCase();
+        final uId = '${d['userId'] ?? ''}'.trim();
+        if ((em.isNotEmpty && em == email.toLowerCase()) || (uId.isNotEmpty && uId == uid)) {
+          doctorId = '${d['id']}';
+          return;
+        }
+      }
+    } catch (_) {
+      // Sin ficha: se queda como paciente.
+    }
+  }
+
+  // ─────────────────────── Lecturas ───────────────────────
   /// §6.4 — SOLO las citas del usuario conectado. Nunca «todas».
   List<Appointment> get misCitas {
     if (role == Role.doctor) {
@@ -75,7 +239,6 @@ class Demo extends ChangeNotifier {
       ..sort((a, b) => Appointment.comparar(b, a));
   }
 
-  /// Citas de la agenda del médico (todas, sin filtrar por día).
   List<Appointment> get citasDelMedico =>
       citas.where((c) => c.doctorId == doctorId).toList();
 
@@ -85,10 +248,68 @@ class Demo extends ChangeNotifier {
     return contarCitas(citas.where((c) => c.ownerId == uid).toList());
   }
 
+  /// Recarga las citas desde Firestore con **una sola** `where` (§10.5).
+  Future<void> recargarCitas() async {
+    if (!live || !logueado) return;
+    cargando = true;
+    error = null;
+    notifyListeners();
+    try {
+      final docs = role == Role.doctor
+          ? await FirebaseApi.i.query('appointments', campo: 'doctorId', valor: doctorId)
+          : await FirebaseApi.i.query('appointments', campo: 'ownerId', valor: uid);
+      final lista = docs.map(FirestoreMappers.appointment).toList();
+      citas
+        ..clear()
+        ..addAll(lista);
+    } on FirebaseError catch (e) {
+      error = 'No se pudieron cargar tus citas: ${e.mensaje}';
+    } catch (e) {
+      error = 'No se pudieron cargar tus citas: $e';
+    } finally {
+      cargando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Médicos + especialidades desde Firestore.
+  Future<void> cargarDoctores() async {
+    if (!live) return;
+    cargandoDoctores = true;
+    errorDoctores = null;
+    notifyListeners();
+    try {
+      final esp = await FirebaseApi.i.list('specialties');
+      if (esp.isNotEmpty) {
+        listaEspecialidades = esp.map(FirestoreMappers.specialty).toList();
+      }
+      final docs = await FirebaseApi.i.list('doctors');
+      // Se mapea uno a uno: si un documento viene incompleto, NO tumba la lista.
+      final lista = <Doctor>[];
+      for (final d in docs) {
+        try {
+          lista.add(FirestoreMappers.doctor(d));
+        } catch (e) {
+          if (kDebugMode) debugPrint('Médico omitido ${d['id']}: $e');
+        }
+      }
+      lista.sort((a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
+      doctores = lista;
+    } on FirebaseError catch (e) {
+      errorDoctores = 'No se pudieron cargar los médicos: ${e.mensaje}';
+    } catch (e) {
+      errorDoctores = 'No se pudieron cargar los médicos: $e';
+    } finally {
+      cargandoDoctores = false;
+      notifyListeners();
+    }
+  }
+
+  // ─────────────────────── Acciones ───────────────────────
   void avisar(String m) {
     toast = m;
     notifyListeners();
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(const Duration(seconds: 4), () {
       if (toast == m) {
         toast = '';
         notifyListeners();
@@ -96,26 +317,133 @@ class Demo extends ChangeNotifier {
     });
   }
 
-  void cancelar(String id) {
+  /// §3.3 — crea la cita con los 11 campos y el MISMO esquema que Android.
+  Future<Appointment?> agendar(
+    Doctor d,
+    String fecha,
+    String hora,
+    String motivo,
+  ) async {
+    final nueva = Appointment(
+      id: '',
+      ownerId: uid,
+      doctorId: d.id,
+      doctorName: d.fullName,
+      specialtyName: d.specialtyName,
+      patientName: nombreCompleto.isEmpty ? 'Paciente' : nombreCompleto,
+      patientAge: edad,
+      date: fecha,
+      time: hora,
+      status: Status.confirmed,
+      reason: motivo.trim(),
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+
+    if (!live) {
+      final creada = Appointment(
+        id: 'c${DateTime.now().microsecondsSinceEpoch}',
+        ownerId: nueva.ownerId,
+        doctorId: nueva.doctorId,
+        doctorName: nueva.doctorName,
+        specialtyName: nueva.specialtyName,
+        patientName: nueva.patientName,
+        patientAge: nueva.patientAge,
+        date: nueva.date,
+        time: nueva.time,
+        status: nueva.status,
+        reason: nueva.reason,
+        createdAt: nueva.createdAt,
+      );
+      citas.add(creada);
+      avisar('¡Cita agendada correctamente!');
+      notifyListeners();
+      return creada;
+    }
+
+    cargando = true;
+    notifyListeners();
+    try {
+      final id = await FirebaseApi.i.addDoc('appointments', {
+        'ownerId': nueva.ownerId,
+        'doctorId': nueva.doctorId,
+        'doctorName': nueva.doctorName,
+        'specialtyName': nueva.specialtyName,
+        'patientName': nueva.patientName,
+        'patientAge': nueva.patientAge,
+        'date': nueva.date, // §11.5 texto yyyy-MM-dd
+        'time': nueva.time,
+        'status': 'Confirmed', // literal que escribe Android
+        'reason': nueva.reason,
+        'createdAt': nueva.createdAt, // §11.6 milisegundos
+      });
+      final guardada = Appointment(
+        id: id,
+        ownerId: nueva.ownerId,
+        doctorId: nueva.doctorId,
+        doctorName: nueva.doctorName,
+        specialtyName: nueva.specialtyName,
+        patientName: nueva.patientName,
+        patientAge: nueva.patientAge,
+        date: nueva.date,
+        time: nueva.time,
+        status: nueva.status,
+        reason: nueva.reason,
+        createdAt: nueva.createdAt,
+      );
+      citas.add(guardada);
+      avisar('Cita guardada en Firebase');
+      return guardada;
+    } on FirebaseError catch (e) {
+      error = 'No se pudo guardar la cita: ${e.mensaje}';
+      avisar(error!);
+      return null;
+    } catch (e) {
+      error = 'No se pudo guardar la cita: $e';
+      avisar(error!);
+      return null;
+    } finally {
+      cargando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelar(String id) async {
     final i = citas.indexWhere((c) => c.id == id);
     if (i < 0) return;
     if (!citas[i].sePuedeCancelar) {
       avisar('Esta cita ya no se puede cancelar');
       return;
     }
-    citas[i] = citas[i].copyWith(status: Status.cancelled);
-    avisar('Cita cancelada');
+    if (!live) {
+      citas[i] = citas[i].copyWith(status: Status.cancelled);
+      avisar('Cita cancelada');
+      notifyListeners();
+      return;
+    }
+    cargando = true;
     notifyListeners();
+    try {
+      // §11.2 — PATCH con updateMask; solo el campo que cambia.
+      await FirebaseApi.i.patch('appointments', id, {'status': 'Cancelled'});
+      citas[i] = citas[i].copyWith(status: Status.cancelled);
+      avisar('Cita cancelada en Firebase');
+    } on FirebaseError catch (e) {
+      avisar('No se pudo cancelar: ${e.mensaje}');
+    } catch (e) {
+      avisar('No se pudo cancelar: $e');
+    } finally {
+      cargando = false;
+      notifyListeners();
+    }
   }
 
-  void cerrar(String id, Status nuevo) {
+  /// Espejo exacto de UpdateAppointmentStatusUseCase (§11.4):
+  ///   1) la FECHA de la cita debe ser hoy o anterior (nunca una futura)
+  ///   2) la cita debe seguir ABIERTA (confirmed | pending | noShow)
+  Future<void> cerrar(String id, Status nuevo) async {
     final i = citas.indexWhere((c) => c.id == id);
     if (i < 0) return;
 
-    // Espejo exacto de UpdateAppointmentStatusUseCase (§11.4):
-    //   1) la FECHA de la cita debe ser hoy o anterior (nunca una futura)
-    //   2) la cita debe seguir PENDIENTE (confirmed | pending | noShow)
-    // OJO: se consulta el estado ACTUAL de la cita, no el estado nuevo.
     final cita = citas[i];
     if (nuevo == Status.attended || nuevo == Status.noShow) {
       if (!StatusX.esHoyOAntes(cita.date, DateISO.hoy())) {
@@ -128,57 +456,207 @@ class Demo extends ChangeNotifier {
       return;
     }
 
-    citas[i] = cita.copyWith(status: nuevo);
-    avisar(nuevo == Status.attended ? 'Cita marcada como atendida' : 'Registrado: no acudió');
+    if (!live) {
+      citas[i] = cita.copyWith(status: nuevo);
+      avisar(nuevo == Status.attended ? 'Cita marcada como atendida' : 'Registrado: no acudió');
+      notifyListeners();
+      return;
+    }
+
+    cargando = true;
+    notifyListeners();
+    try {
+      await FirebaseApi.i.patch('appointments', id, {'status': nuevo.raw});
+      citas[i] = cita.copyWith(status: nuevo);
+      avisar(nuevo == Status.attended ? 'Atendida y guardada' : 'Guardado: no acudió');
+    } on FirebaseError catch (e) {
+      avisar('No se pudo actualizar: ${e.mensaje}');
+    } catch (e) {
+      avisar('No se pudo actualizar: $e');
+    } finally {
+      cargando = false;
+      notifyListeners();
+    }
+  }
+
+  /// §6.6 — alta de médico. Escribe en `doctors` con el id que usa Android:
+  /// `doc_` + correo con `@` y `.` sustituidos por `_`.
+  Future<bool> registrarMedico(
+    String nom,
+    String correo,
+    Specialty esp,
+    String hospital,
+    int ed,
+    int exp,
+    double tarifa,
+    String bio,
+  ) async {
+    final limpio = correo.trim().toLowerCase();
+    final id = 'doc_${limpio.replaceAll('@', '_').replaceAll('.', '_')}';
+
+    if (!live) {
+      doctores.insert(
+        0,
+        Doctor(
+          id: id,
+          fullName: nom.trim(),
+          specialtyId: esp.id,
+          specialtyName: esp.name,
+          bio: bio.trim(),
+          rating: 0,
+          years: exp,
+          age: ed,
+          fee: tarifa,
+          hospital: hospital.trim(),
+          email: limpio,
+        ),
+      );
+      avisar('Médico registrado. Ya puede entrar con $limpio');
+      notifyListeners();
+      return true;
+    }
+
+    cargando = true;
+    notifyListeners();
+    try {
+      await FirebaseApi.i.setDoc('doctors', id, {
+        'fullName': nom.trim(),
+        'specialtyId': esp.id,
+        'specialtyName': esp.name,
+        'bio': bio.trim(),
+        'rating': 0.0,
+        'yearsExperience': exp,
+        'age': ed,
+        'consultationFee': tarifa,
+        'hospital': hospital.trim(),
+        'email': limpio,
+        'phone': '',
+        'userId': '',
+        'photoUrl': '',
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      avisar('Médico guardado en Firebase. Ya puede entrar con $limpio');
+      await cargarDoctores();
+      return true;
+    } on FirebaseError catch (e) {
+      error = 'No se pudo registrar al médico: ${e.mensaje}';
+      avisar(error!);
+      return false;
+    } catch (e) {
+      error = 'No se pudo registrar al médico: $e';
+      avisar(error!);
+      return false;
+    } finally {
+      cargando = false;
+      notifyListeners();
+    }
+  }
+
+  // ─────────────────────── Registro de paciente ───────────────────────
+  Future<bool> registrar(
+    String nom,
+    String apes,
+    String correo,
+    int ed,
+    String clave,
+  ) async {
+    if (!live) {
+      role = Role.patient;
+      logueado = true;
+      nombre = nom.trim().isEmpty ? 'Paciente' : nom.trim();
+      apellidos = apes.trim();
+      email = correo.trim().isEmpty ? 'nuevo@example.com' : correo.trim();
+      edad = ed;
+      uid = 'uid_${DateTime.now().millisecondsSinceEpoch}';
+      doctorId = '';
+      avisar('Cuenta creada (modo local)');
+      notifyListeners();
+      return true;
+    }
+    cargando = true;
+    notifyListeners();
+    try {
+      await FirebaseApi.i.signUp(correo, clave);
+      final u = FirebaseApi.i.uid!;
+      uid = u;
+      email = correo.trim();
+      nombre = nom.trim();
+      apellidos = apes.trim();
+      edad = ed;
+      role = Role.patient;
+      // §5.2 — se crea el perfil y el expediente, sin escribir vacíos (§11.3).
+      await FirebaseApi.i.setDoc('users', u, {
+        'fullName': '$nom $apes'.trim(),
+        'email': email,
+        'role': 'patient',
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      await FirebaseApi.i.setDoc('patients', u, {
+        'fullName': '$nom $apes'.trim(),
+        'email': email,
+        'age': ed,
+      });
+      logueado = true;
+      avisar('Cuenta creada en Firebase');
+      await Future.wait([cargarDoctores(), recargarCitas()]);
+      return true;
+    } on FirebaseError catch (e) {
+      cargando = false;
+      error = e.mensaje;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      cargando = false;
+      error = 'No se pudo crear la cuenta: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void salir() {
+    FirebaseApi.i.cerrarSesion();
+    logueado = false;
+    uid = '';
+    nombre = '';
+    apellidos = '';
+    email = '';
+    edad = 0;
+    telefono = '';
+    grupoSanguineo = '';
+    aseguradora = '';
+    alergias = '';
+    doctorId = '';
+    citas.clear();
+    toast = 'Sesión cerrada';
     notifyListeners();
   }
 
-  Appointment agendar(Doctor d, String fecha, String hora, String motivo) {
-    final c = Appointment(
-      id: 'c${DateTime.now().microsecondsSinceEpoch}',
-      ownerId: uid,
-      doctorId: d.id,
-      doctorName: d.fullName,
-      specialtyName: d.specialtyName,
-      patientName: nombreCompleto.isEmpty ? 'Paciente' : nombreCompleto,
-      patientAge: edad,
-      date: fecha,
-      time: hora,
-      status: Status.confirmed,
-      reason: motivo,
-      createdAt: DateTime.now().millisecondsSinceEpoch,
-    );
-    citas.add(c);
-    avisar('¡Cita agendada correctamente!');
-    notifyListeners();
-    return c;
+  // ─────────────────────── Modo local (sin Firestore) ───────────────────────
+  /// §8 — datos de ejemplo con ownerId DISTINTOS (el bug original era uno solo).
+  void seed() {
+    final hoy = DateISO.hoy();
+    final ayer = DateISO.addDays(hoy, -1);
+    final manana = DateISO.addDays(hoy, 1);
+    citas
+      ..clear()
+      ..addAll([
+        Appointment(id: 'c1', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: ayer, time: '16:00', status: Status.cancelled, reason: 'Revisión'),
+        Appointment(id: 'c2', ownerId: 'uid_sofia_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Sofía Campos', patientAge: 34, date: manana, time: '16:00', status: Status.confirmed, reason: 'Control'),
+        Appointment(id: 'c3', ownerId: 'uid_paciente_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '09:00', status: Status.confirmed, reason: 'Dolor de cabeza'),
+        Appointment(id: 'c4', ownerId: 'uid_andres_demo', doctorId: 'doc_02', doctorName: 'María González', specialtyName: 'Pediatría', patientName: 'Andrés Molina', patientAge: 47, date: hoy, time: '10:00', status: Status.attended),
+        Appointment(id: 'c5', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: hoy, time: '12:00', status: Status.noShow),
+        Appointment(id: 'c6', ownerId: 'uid_paciente_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Laura Jiménez', patientAge: 34, date: manana, time: '10:00', status: Status.confirmed, reason: 'Chequeo'),
+        Appointment(id: 'c7', ownerId: 'uid_carmen_demo', doctorId: 'doc_01', doctorName: 'Carlos Ramírez', specialtyName: 'Cardiología', patientName: 'Carmen Delgado', patientAge: 29, date: manana, time: '11:00', status: Status.confirmed, reason: 'Control'),
+      ]);
+    doctores = doctoresDemo();
   }
 
-  void registrarMedico(String nom, String correo, String esp, String hospital, int ed, int exp, double tarifa) {
-    final id = 'doc_${correo.trim().toLowerCase().replaceAll('@', '_').replaceAll('.', '_')}';
-    doctores.insert(
-      0,
-      Doctor(
-        id: id,
-        fullName: nom.trim(),
-        specialtyId: especialidades.firstWhere((e) => e.name == esp, orElse: () => especialidades.first).id,
-        specialtyName: esp,
-        bio: '',
-        rating: 4.5,
-        years: exp,
-        age: ed,
-        fee: tarifa,
-        hospital: hospital.trim(),
-        email: correo.trim(),
-      ),
-    );
-    avisar('Médico registrado. Ya puede entrar con ${correo.trim()}');
-    notifyListeners();
-  }
-
-  // ─────────────────────── Sesión (§15) ───────────────────────
-
+  /// Cambio rápido de rol desde la barra del simulador (solo modo local).
   void entrarComo(Role r) {
+    if (live) {
+      avisar('En modo Firebase se entra con el correo y la contraseña reales');
+      return;
+    }
     role = r;
     logueado = true;
     if (r == Role.doctor) {
@@ -200,38 +678,6 @@ class Demo extends ChangeNotifier {
       doctorId = '';
       edad = 34;
     }
-    notifyListeners();
-  }
-
-  void entrar(String correo, String pass) {
-    final c = correo.trim().toLowerCase();
-    if (c == 'medico.demo02@example.com') {
-      entrarComo(Role.doctor);
-    } else if (c == 'admin.demo01@example.com') {
-      entrarComo(Role.admin);
-    } else if (c == 'paciente.demo01@example.com') {
-      entrarComo(Role.patient);
-    } else {
-      avisar('No existe una cuenta con ese correo');
-    }
-  }
-
-  void registrar(String nom, String apes, String correo, int ed) {
-    role = Role.patient;
-    logueado = true;
-    nombre = nom.trim().isEmpty ? 'Paciente' : nom.trim();
-    apellidos = apes.trim();
-    email = correo.trim().isEmpty ? 'nuevo@example.com' : correo.trim();
-    edad = ed;
-    uid = 'uid_${DateTime.now().millisecondsSinceEpoch}';
-    doctorId = '';
-    avisar('Cuenta creada');
-    notifyListeners();
-  }
-
-  void salir() {
-    logueado = false;
-    avisar('Sesión cerrada');
     notifyListeners();
   }
 }

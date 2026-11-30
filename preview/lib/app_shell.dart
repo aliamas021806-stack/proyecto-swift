@@ -64,16 +64,20 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
-    Demo.i.seed();
-    // Enlace directo: /?rol=medico&tab=0 abre ya con la sesión iniciada.
-    final rol = widget.rolInicial;
-    if (rol != null) {
-      Demo.i.entrarComo(switch (rol) {
-        RolDemo.paciente => Role.patient,
-        RolDemo.medico => Role.doctor,
-        RolDemo.admin => Role.admin,
-      });
-      Demo.i.toast = '';
+    // Solo se siembran datos de ejemplo en MODO LOCAL. En modo Firebase la
+    // lista de médicos y las citas se traen de Firestore.
+    if (!Demo.i.live) {
+      if (Demo.i.doctores.isEmpty) Demo.i.seed();
+      // Enlace directo: /?modo=local&rol=medico&tab=0
+      final rol = widget.rolInicial;
+      if (rol != null) {
+        Demo.i.entrarComo(switch (rol) {
+          RolDemo.paciente => Role.patient,
+          RolDemo.medico => Role.doctor,
+          RolDemo.admin => Role.admin,
+        });
+        Demo.i.toast = '';
+      }
     }
   }
 
@@ -242,10 +246,12 @@ class _DesktopShellState extends State<DesktopShell> {
               ]),
             ),
           ),
-          // Cambio rápido de rol
-          for (final r in Role.values)
-            TextButton(
-              onPressed: () => Demo.i.entrarComo(r),
+          // Cambio rápido de rol (solo en modo local: en Firebase cada cuenta
+          // tiene su propia contraseña real).
+          if (!Demo.i.live)
+            for (final r in Role.values)
+              TextButton(
+                onPressed: () => Demo.i.entrarComo(r),
               style: TextButton.styleFrom(
                 foregroundColor: Demo.i.role == r && Demo.i.logueado
                     ? const Color(0xFF25D0A8)
@@ -258,11 +264,18 @@ class _DesktopShellState extends State<DesktopShell> {
                   style: const TextStyle(fontSize: 12)),
             ),
           TextButton(
-            onPressed: () {
-              Demo.i.seed();
-              Demo.i.salir();
-              Demo.i.entrarComo(Role.patient);
-              setState(() {});
+            onPressed: () async {
+              if (Demo.i.live) {
+                // Recarga real: médicos + citas desde Firestore.
+                await Demo.i.cargarDoctores();
+                if (Demo.i.logueado) await Demo.i.recargarCitas();
+                setState(() {});
+              } else {
+                Demo.i.seed();
+                Demo.i.salir();
+                Demo.i.entrarComo(Role.patient);
+                setState(() {});
+              }
             },
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFF8A97A0),
@@ -270,7 +283,8 @@ class _DesktopShellState extends State<DesktopShell> {
               minimumSize: const Size(0, 32),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Reiniciar demo', style: TextStyle(fontSize: 12)),
+            child: Text(Demo.i.live ? 'Recargar Firebase' : 'Reiniciar demo',
+                style: const TextStyle(fontSize: 12)),
           ),
           if (lado)
             IconButton(

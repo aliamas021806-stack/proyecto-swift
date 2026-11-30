@@ -13,16 +13,64 @@ final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
 
     private let service: IdentityToolkitService
     private let session: SessionStore
+    private let tokenStore: TokenProviding?
 
-    init(service: IdentityToolkitService, session: SessionStore) {
+    init(service: IdentityToolkitService,
+         session: SessionStore,
+         tokenStore: TokenProviding? = nil) {
         self.service = service
         self.session = session
+        self.tokenStore = tokenStore
     }
 
     func login(email: String, password: String) async throws -> User {
         let credenciales = try await service.signIn(email: email.trimmed, password: password)
-        return User(id: credenciales.uid, firstName: "", lastName: "",
-                    email: credenciales.email)
+        // ⚠️ BUG REAL CORREGIDO — «me sale el nombre de otra persona».
+        // AuthRepositoryImpl devolvía `firstName: ""` y `LoginUseCase` guardaba
+        // esa sesión ANTES de leer el perfil. `SessionStore.saveSession` no
+        // borra un nombre existente cuando llega vacío (§9.2), así que el
+        // nombre del usuario anterior seguía en UserDefaults y se mostraba
+        // con la cuenta nueva. Y `aplicarExpediente` solo escribe el nombre si
+        // está en blanco ⇒ nunca lo corregía.
+        // Ahora se lee el perfil real (`users/{uid}`) antes de devolver el User.
+        return await perfilReal(uid: credenciales.uid,
+                                email: credenciales.email,
+                                servicio: service)
+    }
+
+    /// Lee `users/{uid}` y construye el `User` con los datos REALES de Firestore.
+    /// Si el documento no existe (404) se devuelve solo la identidad, sin
+    /// inventar un nombre: así la sesión nunca muestra datos de otra cuenta.
+    private func perfilReal(uid: String,
+                            email: String,
+                            servicio: IdentityToolkitService) async -> User {
+        var base = User(id: uid, firstName: "", lastName: "", email: email)
+        // El perfil vive en Firestore, no en Identity Toolkit.
+        // Importante: con `tokenStore`, para que la petición lleve el Bearer.
+        let firestore = FirestoreRestService(tokenStore: tokenStore)
+        guard let doc = try? await firestore.get("users", uid) else { return base }
+
+        let f = doc.fields ?? [:]
+        func texto(_ clave: String) -> String {
+            (f[clave]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        // `fullName` es el campo que escribe Android; también se acepta `name`.
+        let nombreCompleto = texto("fullName").isEmpty ? texto("name") : texto("fullName")
+        let tokens = nombreCompleto.split(separator: " ").map(String.init)
+
+        base.firstName = texto("firstName").isEmpty ? (tokens.first ?? "") : texto("firstName")
+        base.lastName = texto("lastName").isEmpty
+            ? tokens.dropFirst().joined(separator: " ")
+            : texto("lastName")
+        base.phone = texto("phone")
+        base.age = f["age"]?.int ?? 0
+        base.bloodType = texto("bloodType")
+        base.insurance = texto("insurance")
+        base.allergies = texto("allergies")
+        base.role = UserRole(fromFirestore: f["role"]?.text)
+        base.doctorId = texto("doctorId")
+        return base
     }
 
     func register(_ request: RegisterRequest) async throws -> User {

@@ -20,10 +20,17 @@ final class KeychainTokenStore: TokenProviding, @unchecked Sendable {
     /// Margen de seguridad de 60 s (§5.1).
     private let margen: TimeInterval = 60
 
-    private let identityToolkit: IdentityToolkitService?
+    /// Referencia mutable al servicio de refresh (se fija en `conectar`, porque
+    /// `IdentityToolkitService` recibe a su vez este store: dependencia circular).
+    private var identityToolkitRef: IdentityToolkitService?
 
     init(identityToolkit: IdentityToolkitService? = nil) {
-        self.identityToolkit = identityToolkit
+        self.identityToolkitRef = identityToolkit
+    }
+
+    /// Conecta el servicio de renovación **después** de crearlo (§5.1).
+    func conectar(identityToolkit: IdentityToolkitService) {
+        self.identityToolkitRef = identityToolkit
     }
 
     // MARK: - Keychain
@@ -85,7 +92,7 @@ final class KeychainTokenStore: TokenProviding, @unchecked Sendable {
     /// y el reloj del dispositivo pudo adelantarse).
     func forceRefresh() async -> String? {
         guard let refresh = read(Keys.refreshToken), !refresh.isEmpty,
-              let service = identityToolkit else { return nil }
+              let service = identityToolkitRef else { return nil }
         guard let credenciales = try? await service.refresh(refreshToken: refresh) else {
             // La petición saldrá anónima y deciden las reglas del servidor.
             return nil
