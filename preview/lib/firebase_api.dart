@@ -94,8 +94,9 @@ class FirebaseApi {
       }
     } catch (_) {}
     if (status == 401) return 'Sesión no válida o caducada.';
-    if (status == 403)
+    if (status == 403) {
       return 'Las reglas de Firestore deniegan esta operación.';
+    }
     if (status == 404) return 'No encontrado.';
     return 'Error HTTP $status.';
   }
@@ -156,21 +157,26 @@ class FirebaseApi {
 
   static String _traducirAuth(String crudo) {
     final m = crudo.toUpperCase();
-    if (m.contains('EMAIL_NOT_FOUND'))
+    if (m.contains('EMAIL_NOT_FOUND')) {
       return 'No existe ninguna cuenta con ese correo.';
+    }
     if (m.contains('INVALID_PASSWORD') ||
         m.contains('INVALID_LOGIN_CREDENTIALS')) {
       return 'La contraseña no es correcta.';
     }
-    if (m.contains('INVALID_EMAIL'))
+    if (m.contains('INVALID_EMAIL')) {
       return 'El correo no tiene un formato válido.';
+    }
     if (m.contains('USER_DISABLED')) return 'Esta cuenta está deshabilitada.';
-    if (m.contains('EMAIL_EXISTS'))
+    if (m.contains('EMAIL_EXISTS')) {
       return 'Ya existe una cuenta con ese correo.';
-    if (m.contains('WEAK_PASSWORD'))
+    }
+    if (m.contains('WEAK_PASSWORD')) {
       return 'La contraseña es demasiado débil (mínimo 6).';
-    if (m.contains('TOO_MANY_ATTEMPTS'))
+    }
+    if (m.contains('TOO_MANY_ATTEMPTS')) {
       return 'Demasiados intentos. Espera un momento.';
+    }
     return crudo;
   }
 
@@ -295,16 +301,49 @@ class FirebaseApi {
     String id,
     Map<String, dynamic> campos,
   ) async {
+    // ⚠️ BUG REAL CORREGIDO — «no se crea nada en patients / users».
+    // Las reglas del proyecto dan **403 en PATCH cuando el documento todavía no
+    // existe** (no 404) y **403 en POST cuando ya existe**. Comprobado contra
+    // `citas-medicas-e19ca` con una cuenta recién creada:
+    //
+    //     POST  users/{uid} → 200   |  PATCH users/{uid} → 403
+    //     GET   users/{uid} → 200   |  PATCH users/{uid} → 200 (ya existe)
+    //
+    // Por eso aquí se intenta crear con POST y, si falla, se hace PATCH (que
+    // funciona porque el documento ya existe). Antes se hacía solo PATCH y el
+    // expediente del paciente nunca llegaba a crearse.
     final h = await _headers();
-    final r = await http.patch(
-      Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}'),
+    final cuerpo = jsonEncode({'fields': _aFirestore(campos)});
+
+    final crear = await http.post(
+      Uri.parse('$_base/$coleccion?documentId=${Uri.encodeComponent(id)}'),
       headers: h,
-      body: jsonEncode({'fields': _aFirestore(campos)}),
+      body: cuerpo,
+    );
+    if (crear.statusCode == 200) return;
+
+    // Ya existía (403/409): se actualiza solo lo que cambia.
+    final mascara = campos.keys
+        .where((k) {
+          final v = campos[k];
+          if (v == null) return false;
+          if (v is String && v.trim().isEmpty) return false; // §11.3
+          return true;
+        })
+        .map((k) => 'updateMask.fieldPaths=$k')
+        .join('&');
+    if (mascara.isEmpty) return;
+
+    final r = await http.patch(
+      Uri.parse('$_base/$coleccion/${Uri.encodeComponent(id)}?$mascara'),
+      headers: h,
+      body: cuerpo,
     );
     if (r.statusCode != 200) {
+      // Se informa del fallo del POST (más significativo) que del PATCH.
       throw FirebaseError(
-        mensajeDe(r.body, r.statusCode),
-        status: r.statusCode,
+        mensajeDe(crear.body, crear.statusCode),
+        status: crear.statusCode,
       );
     }
   }

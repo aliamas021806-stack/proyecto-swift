@@ -148,21 +148,44 @@ final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
 
     /// Crea el perfil (`users`) y el expediente (`patients`) con solo los
     /// campos que tienen contenido (§11.3: un vacío nunca sobrescribe).
+    ///
+    /// ⚠️ REGLA DEL PROYECTO, COMPROBADA EN VIVO: un usuario recién creado
+    /// **no puede auto-otorgarse el rol de médico**. Contra
+    /// `citas-medicas-e19ca` con una cuenta nueva:
+    ///
+    ///     POST  users/{uid}  con role="doctor"  → 403 PERMISSION_DENIED
+    ///     PATCH users/{uid}  role="doctor"      → 403 PERMISSION_DENIED
+    ///     PATCH users/{uid}  role="admin"       → 403 PERMISSION_DENIED
+    ///     POST  doctors/{id}                    → 403 PERMISSION_DENIED
+    ///
+    /// Es decir, el rol y la ficha los controla el **administrador** (§6.6).
+    /// Por eso aquí siempre se escribe `role: "patient"` —mentir en el
+    /// documento no serviría de nada— y el rol real se resuelve después en
+    /// `FirestoreRoleRepository.loadRole`, que busca la ficha del médico por
+    /// correo **o** por `userId`. En cuanto el administrador da de alta la
+    /// ficha con ese mismo correo, la cuenta pasa a médico en el siguiente
+    /// inicio de sesión (y `RegisterUseCase` ya devuelve el aviso §6.1).
     private func escribirPerfil(_ user: User, request: RegisterRequest) async {
         let firestore = FirestoreRestService(tokenStore: tokenStore)
+        let ahora = Int64(Date().timeIntervalSince1970 * 1000)
 
+        // 1) Perfil en `users/{uid}`.
         var perfil: [String: FirestoreValue] = [
             "fullName": .string(user.fullName),
             "email": .string(user.email),
             "role": .string("patient"),
-            "createdAt": .integer(Int64(Date().timeIntervalSince1970 * 1000))
+            "createdAt": .integer(ahora)
         ]
         if request.phone.hasContent { perfil["phone"] = .string(request.phone.trimmed) }
 
+        // 2) Expediente en `patients/{uid}` (§3.5). Se crea también para quien
+        //    pidió ser médico: así, mientras el administrador no le abre la
+        //    ficha, su cuenta sigue siendo utilizable como paciente en vez de
+        //    quedar a medias sin nombre ni edad.
         var expediente: [String: FirestoreValue] = [
             "fullName": .string(user.fullName),
             "email": .string(user.email),
-            "createdAt": .integer(Int64(Date().timeIntervalSince1970 * 1000))
+            "createdAt": .integer(ahora)
         ]
         if request.phone.hasContent { expediente["phone"] = .string(request.phone.trimmed) }
         if request.age > 0 { expediente["age"] = .integer(Int64(request.age)) }
@@ -170,10 +193,10 @@ final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
         if request.insurance.hasContent { expediente["insurance"] = .string(request.insurance.trimmed) }
         if request.allergies.hasContent { expediente["allergies"] = .string(request.allergies.trimmed) }
 
-        // Si falla no se tumba el registro: la cuenta ya existe y el perfil se
-        // puede recrear en el siguiente inicio de sesión.
-        try? await firestore.create("users", id: user.id, fields: perfil)
-        try? await firestore.create("patients", id: user.id, fields: expediente)
+        // `upsert` (no `create`) porque las reglas dan 403 tanto en `PATCH`
+        // cuando el documento aún no existe como en `POST` cuando ya existe.
+        try? await firestore.upsert("users", id: user.id, fields: perfil)
+        try? await firestore.upsert("patients", id: user.id, fields: expediente)
     }
 
     func logout() async {

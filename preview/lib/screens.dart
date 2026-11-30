@@ -177,7 +177,12 @@ Widget _campo(
 
 // ─────────────────────────── §6.1 Login ───────────────────────────
 class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+  const LoginView({super.key, this.rolDeRegistro});
+
+  /// Si no es null, se abre directamente en modo «Crear cuenta» con ese rol
+  /// ya marcado (enlace `?registro=paciente|medico`).
+  final Role? rolDeRegistro;
+
   @override
   State<LoginView> createState() => _LoginViewState();
 }
@@ -196,9 +201,22 @@ class _LoginViewState extends State<LoginView> {
   final alergias = TextEditingController();
 
   bool esRegistro = false;
+  /// §6.6 — rol que declara el usuario al darse de alta.
+  Role rolElegido = Role.patient;
+  bool get esRolMedico => rolElegido == Role.doctor;
   String? error;
   String? aviso;
   bool cargando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Enlace directo `?registro=paciente|medico`.
+    if (widget.rolDeRegistro != null) {
+      esRegistro = true;
+      rolElegido = widget.rolDeRegistro!;
+    }
+  }
 
   void _cambiarModo() {
     setState(() {
@@ -206,6 +224,43 @@ class _LoginViewState extends State<LoginView> {
       error = null;
       aviso = null;
     });
+  }
+
+  /// Chip de selección de rol del formulario de registro.
+  Widget _chipRol(String texto, IconData icono, Role rol) {
+    final sel = rolElegido == rol;
+    return InkWell(
+      onTap: cargando
+          ? null
+          : () => setState(() {
+                rolElegido = rol;
+                error = null;
+              }),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: sel ? P.primary : P.background,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: sel ? P.primary : P.divider),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icono, size: 15, color: sel ? Colors.white : P.textPrimary),
+            const SizedBox(width: 6),
+            Text(
+              texto,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: sel ? Colors.white : P.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _enviar() async {
@@ -254,11 +309,20 @@ class _LoginViewState extends State<LoginView> {
           bloodType: sanguineo.text,
           insurance: aseguradora.text,
           allergies: alergias.text,
+          rolElegido: rolElegido,
         );
         if (!mounted) return;
         setState(() {
           cargando = false;
-          if (!nuevo) error = Demo.i.error ?? 'No se pudo crear la cuenta';
+          if (!nuevo) {
+            error = Demo.i.error ?? 'No se pudo crear la cuenta';
+          } else if (esRolMedico) {
+            // Se dice la verdad en vez de prometer algo que las reglas no
+            // permiten: el rol de médico lo confirma el administrador.
+            aviso = 'Cuenta creada. Tu ficha de médico la confirma el '
+                'administrador con este mismo correo '
+                '(${e.trim()}). Mientras tanto entras como paciente.';
+          }
         });
       } else {
         // Solo correo y contraseña: el perfil se lee de users/{uid}.
@@ -318,6 +382,66 @@ class _LoginViewState extends State<LoginView> {
             const SizedBox(height: 22),
 
             if (esRegistro) ...[
+              // §6.6 — hay que distinguir paciente de médico desde el alta.
+              // Si no, un médico entraría como paciente y su «Mi Agenda»
+              // saldría siempre vacía. El rol definitivo lo confirma el
+              // administrador (las reglas no dejan auto-otorgarlo).
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: P.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: P.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '¿Cómo vas a usar la app?',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: P.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _chipRol(
+                            'Soy paciente',
+                            Icons.person_outline,
+                            Role.patient,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _chipRol(
+                            'Soy médico',
+                            Icons.medical_services_outlined,
+                            Role.doctor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      esRolMedico
+                          ? 'Verás «Mi Agenda» con las citas de hoy: '
+                              'pendientes, atendidas y canceladas. Tu ficha la '
+                              'confirma el administrador con este mismo correo.'
+                          : 'Verás Doctores, Mis Citas y Perfil. Podrás '
+                              'reservar y cancelar tus citas.',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: P.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               _campo('Nombre', nombre),
               _campo('Apellidos', apellidos),
               _campo('Edad', edad, kb: TextInputType.number),
@@ -347,6 +471,41 @@ class _LoginViewState extends State<LoginView> {
                       child: Text(
                         error!,
                         style: const TextStyle(color: P.error, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            // Aviso informativo (por ejemplo: falta que el administrador abra
+            // la ficha de médico). Nunca es un error, así que va en verde.
+            if (aviso != null) ...[
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: P.statusConfirmed.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: P.statusConfirmed.withValues(alpha: 0.40),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      size: 15,
+                      color: P.statusConfirmed,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        aviso!,
+                        style: const TextStyle(
+                          color: P.statusConfirmed,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ),
                   ],

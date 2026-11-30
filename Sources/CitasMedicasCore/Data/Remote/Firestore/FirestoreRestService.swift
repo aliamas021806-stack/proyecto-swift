@@ -99,6 +99,64 @@ public final class FirestoreRestService: @unchecked Sendable {
         _ = try await send(url: url, method: .delete, body: nil)
     }
 
+    // MARK: - Crear o actualizar (upsert)
+
+    /// Escribe un documento con id conocido creándolo si aún no existe.
+    ///
+    /// ⚠️ BUG REAL CORREGIDO — «no se crea nada en `patients` / `users`».
+    ///
+    /// Las reglas del proyecto solo permiten **`create`** (`POST`) sobre
+    /// `users/{uid}` y `patients/{uid}` cuando el documento todavía no existe;
+    /// un `PATCH` sobre un documento inexistente devuelve **403
+    /// PERMISSION_DENIED**, no 404. Comprobado contra el proyecto real:
+    ///
+    ///     POST  users/{uid}      → 200 (lo crea)
+    ///     PATCH users/{uid}      → 403 (no existe todavía)
+    ///     GET   users/{uid}      → 200
+    ///     PATCH users/{uid}      → 200 (ya existe)
+    ///
+    /// Como el registro usaba `PATCH`, el expediente del paciente NUNCA se
+    /// creaba. Ahora se prueba `POST` primero y, si el documento ya existía
+    /// (409 ALREADY_EXISTS o si el `GET` lo encuentra), se hace `PATCH`.
+    @discardableResult
+    public func upsert(_ collection: String,
+                       id: String,
+                       fields: [String: FirestoreValue]) async throws -> FirestoreDocument? {
+        guard id.hasContent, !fields.isEmpty else { return nil }
+        do {
+            return try await create(collection, id: id, fields: fields)
+        } catch {
+            // 409 = ya existía; cualquier otro error se comprueba con un GET
+            // para no enmascarar un problema de permisos real.
+            _ = error
+        }
+        guard let actual = try await get(collection, id) else {
+            // No se pudo crear y tampoco existe: el fallo era de permisos.
+            throw APIError.firestore(status: 403,
+                                     message: "No tienes permiso para escribir en \(collection)")
+        }
+        let nuevos = camposQueCambian(actual: actual, deseados: fields)
+        guard !nuevos.isEmpty else { return actual }
+        try await update(collection, id: id, fields: nuevos)
+        return try await get(collection, id) ?? actual
+    }
+
+    /// Solo los campos cuyo valor difiere del que ya hay (§11.3: nunca se
+    /// reescribe con vacío lo que ya tenía contenido).
+    private func camposQueCambian(actual: FirestoreDocument,
+                                  deseados: [String: FirestoreValue]) -> [String: FirestoreValue] {
+        let existentes = actual.fields ?? [:]
+        var out: [String: FirestoreValue] = [:]
+        for (clave, valor) in deseados {
+            let previo = existentes[clave]
+            let textoNuevo = (valor.text ?? "").trimmed
+            let textoPrevio = (previo?.text ?? "").trimmed
+            if textoNuevo.isEmpty && !textoPrevio.isEmpty { continue }
+            if previo == nil || previo?.text != valor.text { out[clave] = valor }
+        }
+        return out
+    }
+
     // MARK: - §11.1 runQuery
 
     /// Consulta estructurada. La colección va **en el cuerpo**.

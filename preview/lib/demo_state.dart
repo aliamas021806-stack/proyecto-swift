@@ -585,6 +585,7 @@ class Demo extends ChangeNotifier {
     String bloodType = '',
     String insurance = '',
     String allergies = '',
+    Role rolElegido = Role.patient,
   }) async {
     final completo = '$nom $apes'.trim().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -625,7 +626,14 @@ class Demo extends ChangeNotifier {
       role = Role.patient;
       doctorId = '';
 
-      // 2) Perfil: users/{uid} — solo lo que tiene contenido (§11.3).
+      // 2) Perfil: users/{uid}.
+      //
+      // ⚠️ `role` va SIEMPRE como «patient». Las reglas del proyecto no dejan
+      // que una cuenta nueva se auto-otorgue el rol de médico: probado en vivo,
+      // un POST/PATCH con role="doctor" devuelve 403 PERMISSION_DENIED. El rol
+      // real se resuelve al iniciar sesión (`_resolverRol`), que busca la ficha
+      // en `doctors` por correo o por `userId`: en cuanto el administrador da
+      // de alta la ficha con este correo, la cuenta entra como médico.
       await FirebaseApi.i.setDoc('users', u, {
         'fullName': completo,
         'email': email,
@@ -635,6 +643,8 @@ class Demo extends ChangeNotifier {
       });
 
       // 3) Expediente: patients/{uid} — aquí van los datos clínicos.
+      //    Se crea también para quien pidió ser médico: mientras el
+      //    administrador no abra su ficha, la cuenta sigue siendo utilizable.
       await FirebaseApi.i.setDoc('patients', u, {
         'fullName': completo,
         'email': email,
@@ -647,7 +657,11 @@ class Demo extends ChangeNotifier {
       });
 
       logueado = true;
-      avisar('Cuenta creada. Ya puedes agendar tu primera cita');
+      if (rolElegido == Role.doctor) {
+        avisar('Cuenta creada. Falta que el administrador abra tu ficha de médico');
+      } else {
+        avisar('Cuenta creada. Ya puedes agendar tu primera cita');
+      }
       await Future.wait([cargarDoctores(), recargarCitas()]);
       return true;
     } on FirebaseError catch (e) {

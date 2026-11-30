@@ -34,10 +34,13 @@ const dispositivos = <DeviceSpec>[
 enum RolDemo { paciente, medico, admin }
 
 class PreviewApp extends StatelessWidget {
-  const PreviewApp({super.key, this.rolInicial, this.pestanaInicial = 0});
+  const PreviewApp({super.key, this.rolInicial, this.pestanaInicial = 0,
+      this.rolDeRegistro});
 
   final RolDemo? rolInicial;
   final int pestanaInicial;
+  /// Si no es null, la app abre directamente el formulario «Crear cuenta».
+  final Role? rolDeRegistro;
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +56,18 @@ class PreviewApp extends StatelessWidget {
       home: DesktopShell(
         rolInicial: rolInicial,
         pestanaInicial: pestanaInicial,
+        rolDeRegistro: rolDeRegistro,
       ),
     );
   }
 }
 
 class DesktopShell extends StatefulWidget {
-  const DesktopShell({super.key, this.rolInicial, this.pestanaInicial = 0});
+  const DesktopShell({super.key, this.rolInicial, this.pestanaInicial = 0,
+      this.rolDeRegistro});
   final RolDemo? rolInicial;
   final int pestanaInicial;
+  final Role? rolDeRegistro;
   @override
   State<DesktopShell> createState() => _DesktopShellState();
 }
@@ -101,7 +107,10 @@ class _DesktopShellState extends State<DesktopShell> {
 
         final telefono = _marco(
           spec,
-          child: _AppDentroDelMarco(pestanaInicial: widget.pestanaInicial),
+          child: _AppDentroDelMarco(
+            pestanaInicial: widget.pestanaInicial,
+            rolDeRegistro: widget.rolDeRegistro,
+          ),
         );
 
         if (!lado) {
@@ -510,14 +519,18 @@ class _DesktopShellState extends State<DesktopShell> {
 /// Navigator propio para que `Navigator.push` (detalle del médico) se quede
 /// DENTRO del marco del teléfono y no llene la ventana del navegador.
 class _AppDentroDelMarco extends StatelessWidget {
-  const _AppDentroDelMarco({this.pestanaInicial = 0});
+  const _AppDentroDelMarco({this.pestanaInicial = 0, this.rolDeRegistro});
   final int pestanaInicial;
+  final Role? rolDeRegistro;
 
   @override
   Widget build(BuildContext context) {
     return Navigator(
       onGenerateRoute: (_) => MaterialPageRoute(
-        builder: (_) => AppContent(pestanaInicial: pestanaInicial),
+        builder: (_) => AppContent(
+          pestanaInicial: pestanaInicial,
+          rolDeRegistro: rolDeRegistro,
+        ),
       ),
     );
   }
@@ -525,8 +538,9 @@ class _AppDentroDelMarco extends StatelessWidget {
 
 /// Raíz de la app: Login o menú según sesión y rol (§6.8).
 class AppContent extends StatefulWidget {
-  const AppContent({super.key, this.pestanaInicial = 0});
+  const AppContent({super.key, this.pestanaInicial = 0, this.rolDeRegistro});
   final int pestanaInicial;
+  final Role? rolDeRegistro;
   @override
   State<AppContent> createState() => _AppContentState();
 }
@@ -540,7 +554,10 @@ class _AppContentState extends State<AppContent> {
       animation: Demo.i,
       builder: (context, _) {
         if (!Demo.i.logueado) {
-          return const SafeArea(bottom: false, child: LoginView());
+          return SafeArea(
+            bottom: false,
+            child: LoginView(rolDeRegistro: widget.rolDeRegistro),
+          );
         }
 
         final role = Demo.i.role;

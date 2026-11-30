@@ -723,6 +723,11 @@ struct AgendaView: View {
                 if !snap.atendidas.isEmpty {
                     seccion("Ya atendidas", snap.atendidas)
                 }
+                // El médico también necesita ver las que se cayeron del día,
+                // sin botones: una cita cancelada ya no se puede cerrar (§11.4).
+                if !snap.canceladas.isEmpty {
+                    seccionCanceladas(snap.canceladas)
+                }
                 if snap.pendientes.isEmpty && !snap.atendidas.isEmpty {
                     EmptyState(icon: "✅",
                                title: "No queda nada pendiente hoy",
@@ -753,6 +758,37 @@ struct AgendaView: View {
                 AgendaCard(appointment: cita) { nuevo in
                     Task { await cerrar(cita, nuevo) }
                 }
+            }
+        }
+    }
+
+    /// Canceladas del día: se muestran en modo lectura, sin acciones.
+    private func seccionCanceladas(_ citas: [Appointment]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Canceladas (\(citas.count))")
+            ForEach(citas) { cita in
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 0) {
+                        Text(cita.time)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Palette.textSecondary)
+                        Text("hs").font(.system(size: 10))
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(cita.patientName) · \(cita.patientAge) años")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.textPrimary)
+                        Text(cita.specialtyName)
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    Spacer(minLength: 6)
+                    StatusChip(status: cita.status, isFuture: cita.esFutura())
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle()
             }
         }
     }
