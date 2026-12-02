@@ -14,11 +14,13 @@ Porque son dos cadenas de compilación independientes: iOS necesita **macOS**
 (5-25 min) y Android se compila en **Linux** (3-5 min). Mezclarlas haría que cada
 cambio en Android esperase a que arranque un Mac virtual, y al revés.
 
-⚠️ **Estado actual:** `android-apk.yml` todavía **no está activo**, porque el
-token con el que se sube este repositorio es una **GitHub App sin el permiso
-`workflows`**: GitHub rechaza cualquier push que cree o modifique archivos dentro
-de `.github/workflows/`. El archivo está completo y probado en `ci/android-apk.yml`;
-para activarlo basta con copiarlo a su sitio desde una cuenta con ese permiso.
+⚠️ **Estado actual:** `android-apk.yml` todavía **no está activo**: su borrador
+está en `ci/android-apk.yml` y GitHub no ejecuta nada de ahí (solo lee
+`.github/workflows/`). El motivo es que el token con el que se sube este
+repositorio es una **GitHub App sin el permiso `workflows`**, y GitHub rechaza
+cualquier push que cree o modifique archivos dentro de `.github/workflows/`.
+
+**Para activarlo** (una sola vez, desde una cuenta con ese permiso):
 
 ```bash
 mkdir -p .github/workflows
@@ -28,9 +30,8 @@ git commit -m "ci: activa el workflow del APK de Android"
 git push
 ```
 
-A partir de ahí, el APK tarda 2-4 min en lugar de 20. **Mientras no se active,
-el APK se descarga de la sección Releases**, no de la pestaña Actions (el
-workflow de iOS no compila Android).
+Mientras no se active, **el APK se descarga de la sección Releases** (§3.1), no
+de la pestaña Actions.
 
 ---
 
@@ -59,7 +60,8 @@ termine ninguna compilación.
 3. Cópialo al teléfono, ábrelo y acepta **«Instalar apps desconocidas»**.
 
 Si además quieres generarlo tú mismo desde GitHub Actions, primero hay que
-**activar el workflow** (ver §3.2) y después:
+**activar el workflow** (los comandos están al principio del documento, en el
+apartado «¿Por qué el APK tiene su propio workflow?») y después:
 
 1. Pestaña **Actions** ▸ **«Android · APK»** ▸ **Run workflow** ▸ rama `main`.
 2. Espera a que termine en verde (≈3-5 min).
