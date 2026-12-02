@@ -1,12 +1,10 @@
 # Cómo subir este proyecto a GitHub
 
-**Situación:** yo (el asistente) soy **colaborador** de este proyecto. El sandbox
-es del propietario, y las credenciales de GitHub nunca se colocan aquí para un
-colaborador. Por eso **no puedo hacer el `push` yo mismo** — no es un fallo que
-se arregle reintentando ni reconectando GitHub.
-
-Pero el proyecto **está listo para subir**: árbol limpio, 12 commits en local y
-solo 1,3 MB de código rastreado.
+> ✅ **Estado actual: el proyecto ya está subido y funcionando.**
+> Repositorio: <https://github.com/aliamas021806-stack/proyecto-swift>, rama
+> `main`. Los dos workflows (`Android · APK` y `iOS · build + tests`) se ejecutan
+> correctamente. Este documento se conserva por si hay que subir el proyecto
+> desde otra computadora.
 
 Repositorio destino: `https://github.com/aliamas021806-stack/proyecto-swift`
 rama `main`.
@@ -141,7 +139,12 @@ Los valores **públicos** del proyecto (project id, API key web) están en
 ## Estado del proyecto en este momento
 
 - Rama `main`, **árbol limpio** (nada sin confirmar).
-- **115 tests** de Swift en verde · **28 tests** del simulador en verde.
-- Simulador funcionando en
-  <https://5060-ix1i6mwnm22e9h8jqdzgb-2b54fc91.sandbox.novita.ai>
-- Último commit: `4070afd`.
+- **115 tests** de Swift en verde · **6 tests** de interfaz en verde ·
+  **28 tests** de Dart en verde.
+- Workflows activos en `.github/workflows/`:
+  `android-apk.yml` (APK instalable) e `ios.yml` (build + tests en simulador).
+- Documentación de entrega en [`docs/`](docs/README.md).
+
+> El archivo `ci/ios.yml` se eliminó: era una copia antigua del workflow de iOS
+> que GitHub nunca ejecutaba (solo lee `.github/workflows/`) y solo generaba
+> confusión.

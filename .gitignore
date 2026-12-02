@@ -23,3 +23,11 @@ preview/web/icons/
 # Basura
 .DS_Store
 server.log
+
+# Flutter — app Android (carpeta app/)
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/**/*.iml
+app/.idea/

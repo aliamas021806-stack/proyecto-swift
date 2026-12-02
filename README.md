@@ -1,4 +1,21 @@
-# Citas Médicas — App iOS nativa (SwiftUI)
+# Citas Médicas — app iOS (SwiftUI) y Android (Flutter)
+
+Aplicación de gestión de citas médicas para tres roles (paciente, médico y
+administrador), con las mismas reglas de negocio y el mismo Firebase en las dos
+plataformas.
+
+| Carpeta | Qué es | Cómo se ejecuta |
+|---|---|---|
+| `CitasMedicas/` + `Sources/` | **App iOS** nativa en SwiftUI (el código del IPA validado en clase) | Xcode en un Mac, o GitHub Actions (compila y prueba en simulador) |
+| `app/` | **App Android** en Flutter | GitHub Actions ▸ **Android · APK** ▸ descargar el APK |
+| `preview/` | Espejo web navegable del mismo código Dart | navegador (puerto 5060 del sandbox) |
+
+📚 **Documentación de entrega:** [`docs/`](docs/README.md)
+(función de la app, integrantes, workflows, relación con el IPA y fuentes).
+
+---
+
+## Parte 1 — App iOS (SwiftUI)
 
 Reimplementación **desde cero en Swift/SwiftUI nativo** de la app Android «Citas
 Médicas» v6.7, siguiendo el documento «PROMPT MAESTRO». Sin Flutter, sin React
@@ -71,18 +88,13 @@ Resultado actual: **97 tests, 0 fallos**.
 ### Opción 4 — Compilar y probar en la nube, sin Mac (GitHub Actions)
 
 GitHub regala **runners macOS** (las "mini Mac" de la nube) para repositorios
-públicos. El workflow está escrito y guardado en **`ci/ios.yml`**.
+públicos. El workflow está en **`.github/workflows/ios.yml`** y ya está activo:
+la última ejecución terminó en verde con **115 pruebas de lógica y 6 de
+interfaz**.
 
-> **¿Por qué no está en `.github/workflows/`?** Porque el token de la GitHub App
-> con la que se subió este proyecto no tiene el permiso `workflows`, y GitHub
-> rechaza cualquier push que cree o modifique archivos en `.github/workflows/`.
-> Para activarlo, mueve el archivo a su sitio (con tu cuenta personal, que sí
-> tiene ese permiso):
->
-> ```bash
-> mkdir -p .github/workflows && git mv ci/ios.yml .github/workflows/ios.yml
-> git commit -m "ci: activa el workflow de iOS" && git push
-> ```
+> Existe una copia antigua en `ci/ios.yml` en el historial; **ya no se usa** y se
+> eliminó del repositorio para no confundir. El archivo que manda es
+> `.github/workflows/ios.yml`.
 
 1. Sube el repo a GitHub.
 2. Pestaña **Actions** ▸ **iOS · build + tests** ▸ **Run workflow**.
@@ -156,6 +168,8 @@ En **modo demo** (sin credenciales de Firebase) estas cuentas existen y la app e
 │  ├─ Data/{Local,Remote,Mock}/
 │  ├─ DesignSystem/{Palette,Theme}.swift
 │  └─ Presentation/{Common,Auth,Session,Screens}.swift
+├─ app/                           # app Android (Flutter) → genera el APK
+├─ docs/                          # documentación de entrega (MD)
 └─ preview/                       # espejo web navegable (Flutter) para el portátil
 ```
 
@@ -336,3 +350,52 @@ tráfico separado. La API key de cliente es pública y de ámbito de proyecto.
 - [ ] Rellenar `FirebaseCredentials.plist` con la API key real del cliente iOS
       y confirmar con `swift run FirebaseCheck`.
 - [ ] Verificación de mutaciones (§13.9) sobre las reglas §11.
+
+---
+
+## Parte 2 — App Android (Flutter) y el APK
+
+La carpeta `app/` contiene la misma aplicación en Flutter. No es una maqueta: es
+la app completa, con las mismas pantallas, los mismos tres roles y las mismas
+reglas de negocio, hablando con el mismo Firebase por REST.
+
+### Cómo obtener el APK
+
+1. Pestaña **Actions** ▸ workflow **«Android · APK»** ▸ **«Run workflow»**.
+2. Al terminar (≈2-4 min) entra en la ejecución y baja el artefacto
+   **`citas-medicas-apk`**.
+3. Dentro hay cuatro APK: usa `citas-medicas-arm64-v8a.apk` (el más ligero) o
+   `citas-medicas-universal.apk` si no sabes qué arquitectura tiene el teléfono.
+4. Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».
+
+| Dato | Valor |
+|---|---|
+| Nombre en el teléfono | Citas Médicas |
+| Paquete | `com.example.citas_medicas` |
+| Versión | 6.7.0 |
+| Permisos | solo `INTERNET` |
+| Firma | clave de depuración (instalable, no válida para Google Play) |
+
+### Compilarlo tú mismo
+
+```bash
+cd app
+flutter pub get
+flutter analyze      # sin avisos
+flutter test         # 28 pruebas
+flutter build apk --release --split-per-abi
+```
+
+Detalle paso a paso en [`docs/03-workflows.md`](docs/03-workflows.md).
+
+---
+
+## Relación con el IPA validado en clase
+
+El IPA que se validó en clase salió del código de `CitasMedicas/` +
+`Sources/CitasMedicasCore/`, que está completo en este repositorio y que el
+workflow **«iOS · build + tests»** compila y prueba en un simulador de iPhone 16.
+Un IPA no se puede volver a firmar fuera de un Mac con cuenta de Apple, así que
+la entrega incluye además el APK de Android para que la app sea ejecutable sin
+Mac. Todos los detalles, incluido el motivo del cambio de repositorio, en
+[`docs/04-relacion-ipa.md`](docs/04-relacion-ipa.md).
