@@ -1060,8 +1060,9 @@ struct AdminDoctorsView: View {
             edad = ""; experiencia = ""; tarifa = ""; bio = ""
         } catch let apiError as APIError {
             error = apiError.mensaje
-        } catch {
-            error = "No se pudo conectar. Revisa tu conexión a internet"
+        } catch let desconocido {
+            error = (desconocido as? APIError)?.mensaje
+                ?? "No se pudo conectar. Revisa tu conexión a internet"
         }
         let actual = toast
         Task {
@@ -1283,9 +1284,9 @@ struct ProfileView: View {
             cargandoPaciente = false
         } else if user.role == .doctor {
             let todos = (try? await container.getDoctors.call()) ?? []
+            let equivalencias = (try? await container.getDoctors.call(specialtyId: nil)) ?? []
             fichaDoctor = todos.first { $0.id == user.doctorId }
-                ?? (try? await container.getDoctors.call(specialtyId: nil))?
-                    .first { $0.matchesAccount(uid: user.id, email: user.email) }
+                ?? equivalencias.first { $0.matchesAccount(uid: user.id, email: user.email) }
         }
     }
 }
@@ -1387,8 +1388,12 @@ struct DoctorFichaSheet: View {
             } else {
                 error = apiError.mensaje
             }
-        } catch {
-            error = "No se pudo guardar: esta cuenta no tiene permiso sobre esa ficha. Pide al administrador que la dé de alta con tu mismo correo."
+        } catch let desconocido {
+            if let apiError = desconocido as? APIError {
+                error = apiError.mensaje
+            } else {
+                error = "No se pudo guardar: esta cuenta no tiene permiso sobre esa ficha. Pide al administrador que la dé de alta con tu mismo correo."
+            }
         }
     }
 }

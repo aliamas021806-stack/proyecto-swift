@@ -108,7 +108,7 @@ final class AppointmentRepositoryImpl: AppointmentRepository {
             ultimoAvisoDeSync = nil
         } catch {
             ultimoAvisoDeSync = "La cita se guardó en tu teléfono pero no se sincronizó: "
-                + (error as? APIError)?.mensaje ?? "revisa tu conexión"
+                + ((error as? APIError)?.mensaje ?? "revisa tu conexión")
         }
         return modelo.localId
     }

@@ -121,7 +121,7 @@ struct LoginView: View {
                 .foregroundStyle(Palette.textSecondary)
 
             HStack(spacing: 8) {
-                for rol in [UserRole.patient, UserRole.doctor] {
+                ForEach([UserRole.patient, UserRole.doctor], id: \.self) { rol in
                     Button {
                         vm.rolElegido = rol
                     } label: {
@@ -229,8 +229,9 @@ final class LoginViewModel {
             }
         } catch let apiError as APIError {
             error = apiError.mensaje
-        } catch {
-            error = "No se pudo conectar. Revisa tu conexión a internet"
+        } catch let desconocido {
+            error = (desconocido as? APIError)?.mensaje
+                ?? "No se pudo conectar. Revisa tu conexión a internet"
         }
     }
 
