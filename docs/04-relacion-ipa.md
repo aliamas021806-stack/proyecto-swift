@@ -171,8 +171,11 @@ documento.)
    **«Commit directly to the `main` branch»** ▸ **«Commit changes»**.
 6. Ve a **Actions** (<https://github.com/aliamas021806-stack/proyecto-swift/actions>):
    en la barra lateral izquierda debe aparecer ya **«iOS · IPA (sin firma)»**.
-7. Entra en ese workflow ▸ **«Run workflow»** (derecha) ▸ rama `main` ▸
-   **«Run workflow»**.
+   Es normal que **ya se esté ejecutando solo**: el propio commit del paso 5 toca
+   la ruta `.github/workflows/ipa.yml`, que está en los disparadores. Si ya hay
+   una ejecución en marcha, sáltate el paso 7.
+7. Si no arrancó sola: entra en ese workflow ▸ **«Run workflow»** (derecha) ▸
+   rama `main` ▸ **«Run workflow»**.
 8. Espera a que el punto se ponga **verde** (≈10-15 min).
 9. Entra en la ejecución ▸ sección **«Artifacts»** ▸ descarga
    **`CitasMedicas-ipa-unsigned`**. Al descomprimir el ZIP tienes

@@ -118,21 +118,27 @@ jobs:
             | tee "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Empaquetar .ipa (Payload)
+        env:
+          # De qué método salió el .app que se empaqueta. Evita coger un .app
+          # a medias de un archive que falló.
+          METODO: ${{ steps.archive.outcome == 'success' && 'archive' || 'build' }}
         run: |
           set -euo pipefail
-          APP_DIR_1="$RUNNER_TEMP/CitasMedicas.xcarchive/Products/Applications"
-          APP_DIR_2="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
+
+          if [ "$METODO" = "archive" ]; then
+            ORIGEN="$RUNNER_TEMP/CitasMedicas.xcarchive/Products/Applications"
+          else
+            ORIGEN="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
+          fi
+          echo "Método: $METODO · origen: $ORIGEN"
 
           APP=""
-          if [ -d "$APP_DIR_1" ]; then
-            APP=$(ls -d "$APP_DIR_1"/*.app 2>/dev/null | head -1 || true)
-          fi
-          if [ -z "$APP" ] && [ -d "$APP_DIR_2" ]; then
-            APP=$(ls -d "$APP_DIR_2"/*.app 2>/dev/null | head -1 || true)
+          if [ -d "$ORIGEN" ]; then
+            APP=$(ls -d "$ORIGEN"/*.app 2>/dev/null | head -1 || true)
           fi
 
           if [ -z "$APP" ]; then
-            echo "::error::No se ha generado ningún .app. Revisa el artefacto xcodebuild-log."
+            echo "::error::No se ha generado ningún .app en $ORIGEN. Revisa el artefacto xcodebuild-log."
             exit 1
           fi
           echo "Se empaqueta: $APP"
