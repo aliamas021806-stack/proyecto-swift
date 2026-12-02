@@ -7,7 +7,7 @@ Los tres se ejecutan gratis porque el repositorio es público.
 |---|---|---|---|
 | **iOS · build + tests** (activo) | `.github/workflows/ios.yml` | macOS (15-25 min) | Compila la app SwiftUI, corre los tests en simulador y guarda el `.xcresult`. **No compila Android.** |
 | **Android · APK** (activo) | `.github/workflows/android-apk.yml` | Linux (3-5 min) | Solo el APK: `flutter analyze`, `flutter test` y `flutter build apk`. Es mucho más rápido porque no instala un simulador de iPhone. |
-| **iOS · IPA (sin firma)** (hay que activarlo) | `.github/workflows/ipa.yml` | macOS (10-15 min) | Genera un `.ipa` **no instalable** (sin firma de Apple) para entregar. Mismo método que se usó en clase. |
+| **iOS · IPA (sin firma)** (activo) | `.github/workflows/ipa.yml` | macOS (10-15 min) | Genera un `.ipa` **no instalable** (sin firma de Apple) para entregar. Mismo método que se usó en clase. |
 
 ### ¿Por qué el APK tiene su propio workflow?
 
@@ -15,30 +15,20 @@ Porque son dos cadenas de compilación independientes: iOS necesita **macOS**
 (5-25 min) y Android se compila en **Linux** (3-5 min). Mezclarlas haría que cada
 cambio en Android esperase a que arranque un Mac virtual, y al revés.
 
-⚠️ **Estado actual:** `android-apk.yml` **ya está activo** (se activó el 2 de
-diciembre). `ipa.yml` todavía **no**: su borrador está en `ci/ipa.yml` y GitHub
-no ejecuta nada de ahí (solo lee `.github/workflows/`). El motivo es que el token
-con el que se sube este repositorio es una **GitHub App sin el permiso
-`workflows`**, y GitHub rechaza cualquier push que cree o modifique archivos
-dentro de `.github/workflows/`.
+✅ **Estado actual: los tres workflows están activos** en `.github/workflows/`.
+`android-apk.yml` se activó el 2 de diciembre e `ipa.yml` después; el IPA ya se
+generó en verde y su artefacto se descargó sin problemas.
 
-**Para activarlo** (una sola vez), la forma más simple **no necesita terminal**:
-se copia el contenido de `ci/ipa.yml` a un archivo nuevo en
-`.github/workflows/ipa.yml` desde la propia web de GitHub. Los 10 pasos exactos
-están en [`04-relacion-ipa.md`](04-relacion-ipa.md) §4.6.1.
+> **Nota histórica.** Los borradores viven en `ci/` porque el token con el que se
+> sube este repositorio es una **GitHub App sin el permiso `workflows`**, y GitHub
+> rechaza cualquier push que cree o modifique archivos dentro de
+> `.github/workflows/`. Por eso los dos últimos workflows se activaron a mano
+> desde la web, copiando el contenido del borrador de `ci/` al archivo definitivo.
+> Los pasos, por si hay que repetirlo, están en
+> [`04-relacion-ipa.md`](04-relacion-ipa.md) §4.6.1.
 
-Equivalente por terminal, si hay una cuenta con el permiso `workflows`:
-
-```bash
-mkdir -p .github/workflows
-cp ci/ipa.yml .github/workflows/ipa.yml
-git add .github/workflows/ipa.yml
-git commit -m "ci: activa el workflow del IPA"
-git push
-```
-
-Mientras no se active, **el APK se descarga de la sección Releases** (§3.1), no
-de la pestaña Actions.
+Los dos workflows de iOS se ejecutan solos cuando cambia el código de la app, y
+los tres se pueden lanzar a mano cuando se quiera (§3.6).
 
 ---
 
@@ -66,9 +56,8 @@ termine ninguna compilación.
 2. Baja el APK que necesites de la tabla de arriba.
 3. Cópialo al teléfono, ábrelo y acepta **«Instalar apps desconocidas»**.
 
-Si además quieres generarlo tú mismo desde GitHub Actions, primero hay que
-**activar el workflow** (los comandos están al principio del documento, en el
-apartado «¿Por qué el APK tiene su propio workflow?») y después:
+Si además quieres generarlo tú mismo desde GitHub Actions, el workflow ya está
+activo, así que solo hay que lanzarlo:
 
 1. Pestaña **Actions** ▸ **«Android · APK»** ▸ **Run workflow** ▸ rama `main`.
 2. Espera a que termine en verde (≈3-5 min).
@@ -182,9 +171,9 @@ artefacto **`xcodebuild-log`** trae el log completo de `xcodebuild`.
 7. Sube el artefacto `CitasMedicas-ipa-unsigned` y el resumen en la página de la
    ejecución.
 
-> ⚠️ Este workflow **todavía no está activo**: su borrador está en
-> `ci/ipa.yml`. Para activarlo, los pasos manuales están en
-> [`04-relacion-ipa.md`](04-relacion-ipa.md) §4.6.1.
+> ✅ Este workflow **ya está activo** y se ha ejecutado en verde: el artefacto
+> `CitasMedicas-ipa-unsigned` se descargó correctamente. El borrador de `ci/ipa.yml`
+> se conserva como referencia (es idéntico al archivo activo).
 
 ---
 
@@ -199,7 +188,7 @@ artefacto **`xcodebuild-log`** trae el log completo de `xcodebuild`.
 | Análisis estático Dart | `flutter analyze` | sin avisos |
 | Reglas del espejo funcional | `flutter test` | 28 / 28 |
 | APK instalable | `flutter build apk --release` | artefacto `citas-medicas-apk` (workflow **Android · APK**) |
-| IPA de entrega (`.ipa` sin firma) | `xcodebuild archive -sdk iphoneos` | artefacto `CitasMedicas-ipa-unsigned` (workflow **iOS · IPA**)
+| IPA de entrega (`.ipa` sin firma) | `xcodebuild archive -sdk iphoneos` | artefacto `CitasMedicas-ipa-unsigned` (workflow **iOS · IPA**) |
 
 ---
 

@@ -47,8 +47,8 @@ lógica con pruebas automáticas y la documentación de entrega.
 - **Repositorio definitivo de entrega:**
   <https://github.com/aliamas021806-stack/proyecto-swift> (rama `main`).
 - **Contenido:** app iOS (SwiftUI) + app Android (Flutter en `app/`, aislada) +
-  núcleo compartido con 115 pruebas + workflows (`ios.yml` y `android-apk.yml`
-  activos, `ipa.yml` en `ci/` pendiente de activar) + esta documentación.
+  núcleo compartido con 115 pruebas + los tres workflows (`ios.yml`,
+  `android-apk.yml` e `ipa.yml`, ya activos) + esta documentación.
 
 Por tanto, **este es el repositorio único de entrega**. El enlace al repositorio
 del IPA es el de `CravApp/CitasMedicas`, y el código del que salió ese IPA sigue
@@ -114,8 +114,8 @@ evolucionando aquí.
 | `app/` | La misma aplicación en Android; de aquí sale el APK. |
 | `preview/` | Espejo web del mismo código Dart, para revisar pantallas en el navegador. |
 | `.github/workflows/ios.yml` | Compila y prueba el código del IPA en un simulador de iPhone 16. |
-| `ci/ipa.yml` | **Genera el `.ipa` sin firma** para dispositivo real (pendiente de activar). |
-| `ci/android-apk.yml` | Genera el APK de Android (activo en `.github/workflows/`). |
+| `ci/ipa.yml` | Borrador del workflow que **genera el `.ipa` sin firma** (ya activo en `.github/workflows/ipa.yml`; el borrador se conserva idéntico). |
+| `ci/android-apk.yml` | Borrador del workflow que genera el APK de Android (ya activo en `.github/workflows/`). |
 
 ---
 

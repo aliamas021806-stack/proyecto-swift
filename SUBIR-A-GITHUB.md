@@ -141,13 +141,15 @@ Los valores **públicos** del proyecto (project id, API key web) están en
 - Rama `main`, **árbol limpio** (nada sin confirmar).
 - **115 tests** de Swift en verde · **6 tests** de interfaz en verde ·
   **28 tests** de Dart en verde.
-- Workflows activos en `.github/workflows/`:
-  `android-apk.yml` (APK instalable) e `ios.yml` (build + tests en simulador).
+- Workflows activos en `.github/workflows/`: `android-apk.yml` (APK instalable),
+  `ios.yml` (build + tests en simulador) e `ipa.yml` (**IPA sin firma**, ya
+  generado en verde).
 - Documentación de entrega en [`docs/`](docs/README.md).
 - APK publicado en **Releases ▸ v6.7.0**.
-- `ci/ipa.yml` está listo pero sin activar: genera el **IPA sin firma**. El token
-  del sandbox no tiene permiso `workflows`, así que hay que añadirlo a mano
-  (pasos en `docs/04-relacion-ipa.md` §4.6.1).
+- IPA descargable del artefacto **`CitasMedicas-ipa-unsigned`** (workflow
+  «iOS · IPA (sin firma)»). El borrador `ci/ipa.yml` se conserva idéntico al
+  archivo activo, por si hay que volver a activarlo
+  (`docs/04-relacion-ipa.md` §4.6.1).
 
 > El archivo `ci/ios.yml` se eliminó: era una copia antigua del workflow de iOS
 > que GitHub nunca ejecutaba (solo lee `.github/workflows/`) y solo generaba

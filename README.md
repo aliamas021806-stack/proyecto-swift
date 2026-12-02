@@ -422,10 +422,9 @@ empaqueta un `.ipa` con el mismo método que se usó en clase (archive para
 dispositivo real + `Payload/`). Es entregable, pero no instalable: iOS exige
 firma de Apple.
 
-⚠️ Ese workflow **todavía hay que activarlo a mano**: hay que copiar
-`ci/ipa.yml` a `.github/workflows/ipa.yml` desde la web de GitHub, porque el
-token de este sandbox no tiene permiso `workflows`. Los 10 pasos exactos están en
-[`docs/04-relacion-ipa.md` §4.6.1](docs/04-relacion-ipa.md#activar-el-workflow-desde-la-web-paso-a-paso-sin-terminal).
+✅ Ese workflow **ya está activo** y se ejecutó en verde: el artefacto
+`CitasMedicas-ipa-unsigned` se descargó correctamente y contiene
+`CitasMedicas_Unsigned.ipa`.
 
 Todos los detalles, la comparación entre ambos repositorios y los pasos para
 generarlo en [`docs/04-relacion-ipa.md`](docs/04-relacion-ipa.md).

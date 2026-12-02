@@ -24,9 +24,9 @@ Firebase.
 ├─ Sources/CitasMedicasCore ← lógica pura compartida por iOS (Swift puro)
 ├─ Tests/                   ← 115 pruebas Swift + 6 pruebas de interfaz
 ├─ preview/                 ← espejo web navegable del mismo código Dart
-├─ ci/                      ← workflows pendientes de activar (IPA)
+├─ ci/                      ← borradores de los workflows (copia de los activos)
 ├─ docs/                    ← esta documentación
-└─ .github/workflows/       ← «iOS · build + tests» y «Android · APK» activos
+└─ .github/workflows/       ← los tres workflows activos: ios, android-apk e ipa
 ```
 
 ## Estado verificado (última ejecución de los workflows)
@@ -39,6 +39,7 @@ Firebase.
 | `flutter analyze` (Android) | **sin avisos** |
 | `flutter test` (Android) | **28 tests, 0 fallos** |
 | `flutter build apk --release` | **APK generado** |
+| `xcodebuild archive -sdk iphoneos` + `zip Payload/` | **IPA generado** (`CitasMedicas_Unsigned.ipa`) |
 
 ## Cuentas de prueba
 
