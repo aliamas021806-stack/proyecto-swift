@@ -4,7 +4,14 @@
 # No necesitas Android Studio ni un teléfono conectado: el runner de Linux de
 # GitHub hace el trabajo y tú solo descargas el archivo.
 #
-# Cómo obtener el APK:
+# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`. Para activarlo hay que copiarlo a
+# `.github/workflows/android-apk.yml` desde una cuenta con permiso `workflows`
+# (GitHub rechaza los push que crean o modifican workflows con un token de
+# GitHub App sin ese permiso). Mientras no se active, el APK se obtiene desde el
+# workflow «iOS · build + tests», que también compila la app Android.
+# Ver docs/03-workflows.md §3.1.
+#
+# Cómo obtener el APK (cuando esté activo):
 #   1. Pestaña «Actions» ▸ «Android · APK» ▸ «Run workflow».
 #   2. Al terminar (≈3-5 min) entra en la ejecución y baja «citas-medicas-apk».
 #   3. Dentro están:
@@ -27,7 +34,7 @@ on:
     branches: [main, master]
     paths:
       - "app/**"
-      - ".github/workflows/android-apk.yml"
+      - "ci/android-apk.yml"
   pull_request:
     paths:
       - "app/**"

@@ -7,7 +7,7 @@ plataformas.
 | Carpeta | Qué es | Cómo se ejecuta |
 |---|---|---|
 | `CitasMedicas/` + `Sources/` | **App iOS** nativa en SwiftUI (el código del IPA validado en clase) | Xcode en un Mac, o GitHub Actions (compila y prueba en simulador) |
-| `app/` | **App Android** en Flutter | GitHub Actions ▸ **Android · APK** ▸ descargar el APK |
+| `app/` | **App Android** en Flutter | GitHub Actions ▸ **iOS · build + tests** ▸ artefacto `citas-medicas-apk` |
 | `preview/` | Espejo web navegable del mismo código Dart | navegador (puerto 5060 del sandbox) |
 
 📚 **Documentación de entrega:** [`docs/`](docs/README.md)
@@ -361,9 +361,11 @@ reglas de negocio, hablando con el mismo Firebase por REST.
 
 ### Cómo obtener el APK
 
-1. Pestaña **Actions** ▸ workflow **«Android · APK»** ▸ **«Run workflow»**.
-2. Al terminar (≈2-4 min) entra en la ejecución y baja el artefacto
-   **`citas-medicas-apk`**.
+1. Pestaña **Actions** ▸ workflow **«iOS · build + tests»** ▸ **«Run workflow»**
+   (ese workflow compila también la app Android).
+2. Al terminar (≈15-25 min) entra en la ejecución y baja el artefacto
+   **`citas-medicas-apk`**. Hay además un workflow rápido solo para el APK en
+   `ci/android-apk.yml`, listo para activarse (ver `docs/03-workflows.md`).
 3. Dentro hay cuatro APK: usa `citas-medicas-arm64-v8a.apk` (el más ligero) o
    `citas-medicas-universal.apk` si no sabes qué arquitectura tiene el teléfono.
 4. Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».

@@ -47,7 +47,7 @@
 | Repositorio | <https://github.com/aliamas021806-stack/proyecto-swift> |
 | Rama de entrega | `main` |
 | Documentación | carpeta [`docs/`](README.md) |
-| APK | workflow **«Android · APK»** ▸ artefacto `citas-medicas-apk` |
+| APK | workflow **«iOS · build + tests»** ▸ artefacto `citas-medicas-apk` |
 | Código de la app iOS (origen del IPA) | carpeta `CitasMedicas/` |
 
 Ver [`04-relacion-ipa.md`](04-relacion-ipa.md) para la relación entre este
