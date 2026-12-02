@@ -153,4 +153,15 @@ final class AppContainer {
         tokenStore.clear()     // Keychain completo
         session.clear()        // UserDefaults
     }
+
+    /// Borra el rastro de la sesión anterior ANTES de leerla.
+    ///
+    /// Las pruebas de interfaz (§13.8) necesitan arrancar siempre en el login:
+    /// `UserDefaults` y el Keychain sobreviven al cierre de la app en el mismo
+    /// simulador, así que sin esto la sesión del test anterior se restauraba y
+    /// los tests 4-6 nunca veían la pantalla de login.
+    func reiniciarSesionPersistida() {
+        tokenStore.clear()
+        session.clear()
+    }
 }

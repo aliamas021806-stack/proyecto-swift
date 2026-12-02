@@ -22,6 +22,11 @@ struct CitasMedicasApp: App {
     @MainActor
     init() {
         let raiz = AppContainer.sharedIos
+        // §13.8 — Las pruebas de interfaz arrancan con `--reiniciar-sesion` para
+        // no heredar la sesión que dejó el test anterior en UserDefaults/Keychain.
+        if ProcessInfo.processInfo.arguments.contains("--reiniciar-sesion") {
+            raiz.reiniciarSesionPersistida()
+        }
         _container = State(initialValue: raiz)
         _session = State(initialValue: SessionModel(container: raiz))
     }

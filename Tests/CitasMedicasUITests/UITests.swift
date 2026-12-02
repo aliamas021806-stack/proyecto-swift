@@ -30,6 +30,10 @@ final class UITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        // Cada test arranca sin la sesión que dejó el anterior: `UserDefaults` y el
+        // Keychain persisten entre lanzamientos en el mismo simulador, y sin esto
+        // el test que entraba como paciente dejaba al resto sin pantalla de login.
+        app.launchArguments += ["--reiniciar-sesion"]
         app.launch()
     }
 
