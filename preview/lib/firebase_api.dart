@@ -95,7 +95,12 @@ class FirebaseApi {
     } catch (_) {}
     if (status == 401) return 'Sesión no válida o caducada.';
     if (status == 403) {
-      return 'Las reglas de Firestore deniegan esta operación.';
+      // Traducción del error crudo de Firestore. Aparecía en pantalla como
+      // «Missing or insufficient permissions» (texto en inglés, sin explicar
+      // nada). Ahora dice qué pasó y qué hacer.
+      return 'El servidor no permite esta operación con tu cuenta. '
+          'Suele pasar si la sesión caducó: cierra sesión y vuelve a entrar. '
+          'Si sigue igual, avisa al administrador.';
     }
     if (status == 404) return 'No encontrado.';
     return 'Error HTTP $status.';
