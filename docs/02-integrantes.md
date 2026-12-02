@@ -1,17 +1,13 @@
 # 2. Integrantes del equipo
 
-> **Nota para el equipo:** la lista de abajo se completa con los datos reales de
-> cada integrante. Los apartados marcados con **[completar]** no se pueden
-> deducir del código; hay que escribirlos antes de entregar.
-
 ## 2.1 Integrantes
 
-| # | Nombre y apellidos | Rol en el equipo | Correo |
-|---|---|---|---|
-| 1 | **[completar]** | Coordinación y app iOS (SwiftUI) | **[completar]** |
-| 2 | **[completar]** | App Android (Flutter) y CI/CD | **[completar]** |
-| 3 | **[completar]** | Backend Firebase y modelo de datos | **[completar]** |
-| 4 | **[completar]** | Pruebas y documentación | **[completar]** |
+| # | Nombre y apellidos | Rol en el equipo 
+| 1 | Alvarado Suarez, Alissa Milagro| Coordinación y app iOS (SwiftUI) 
+| 2 | Cabeza Molina, Alejandra Constanza | App Android (Flutter) y CI/CD 
+| 3 | Caro Saldaña, Joel Renato | Backend Firebase y modelo de datos 
+| 4 | Gonzales Quintanilla, Jesús Abdel| Pruebas y documentación 
+
 
 > Si el proyecto lo hizo una sola persona, se deja una única fila y se indica
 > «Trabajo individual» en la columna de rol.
