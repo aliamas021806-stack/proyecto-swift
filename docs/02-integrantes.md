@@ -2,11 +2,17 @@
 
 ## 2.1 Integrantes
 
-| # | Nombre y apellidos | Rol en el equipo 
-| 1 | Alvarado Suarez, Alissa Milagro| Coordinación y app iOS (SwiftUI) 
-| 2 | Cabeza Molina, Alejandra Constanza | App Android (Flutter) y CI/CD 
-| 3 | Caro Saldaña, Joel Renato | Backend Firebase y modelo de datos 
-| 4 | Gonzales Quintanilla, Jesús Abdel| Pruebas y documentación 
+ Nombre y apellidos 
+1. Alvarado Suarez, Alissa Milagro
+2. Cabeza Molina, Alejandra Constanza 
+3.  Caro Saldaña, Joel Renato 
+4. Gonzales Quintanilla, Jesús Abdel
+
+ Rol en el equipo 
+1. Coordinación y app iOS (SwiftUI)
+2.  App Android (Flutter) y CI/CD
+3.  Backend Firebase y modelo de datos
+4.  Pruebas y documentación 
 
 
 > Si el proyecto lo hizo una sola persona, se deja una única fila y se indica
