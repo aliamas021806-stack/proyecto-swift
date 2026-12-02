@@ -1,0 +1,180 @@
+# GitHub Actions — IPA de iOS «Citas Médicas» (sin firma)
+#
+# Genera un archivo `.ipa` NO firmado a partir de la app SwiftUI de `CitasMedicas/`.
+#
+# QUÉ ES UN IPA SIN FIRMAR
+#   Un `.ipa` es técnicamente un ZIP con una carpeta `Payload/` dentro, que
+#   contiene el `.app` compilado para DISPOSITIVO REAL (`-sdk iphoneos`), no para
+#   simulador. Sin firma de Apple NO se puede instalar en un iPhone, pero SÍ
+#   sirve como archivo de entrega y como prueba de que el proyecto compila para
+#   dispositivo. Es el mismo método con el que se generó el IPA validado en clase
+#   (repo `CravApp/CitasMedicas`, workflow `Ipa.yml`).
+#
+# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`: GitHub NO lo ejecuta aquí, porque solo
+# lee `.github/workflows/`. Para activarlo hay que copiarlo a
+# `.github/workflows/ipa.yml` (pasos manuales en docs/04-relacion-ipa.md §4.6.1).
+#
+# Cómo obtener el IPA (cuando esté activo):
+#   1. Pestaña «Actions» ▸ «iOS · IPA (sin firma)» ▸ «Run workflow».
+#   2. Al terminar (≈10-15 min) entra en la ejecución y baja el artefacto
+#      «CitasMedicas-ipa-unsigned».
+#   3. Dentro está `CitasMedicas_Unsigned.ipa`.
+#
+# QUÉ ASUME DE ESTE PROYECTO (distinto de un proyecto Xcode normal):
+#   · `project.yml` — el `.xcodeproj` NO está en git (lo ignora .gitignore),
+#     así que aquí se genera con XcodeGen antes del archive.
+#   · `Package.swift` — el núcleo de lógica `CitasMedicasCore` es un paquete
+#     local que la app consume; Xcode lo resuelve desde `project.yml`.
+#   · Scheme: `CitasMedicas`.
+#
+# PLAN B: si `xcodebuild archive` falla (por el paquete local, por ejemplo), este
+# workflow NO se queda en rojo: repite la compilación con `xcodebuild build`,
+# recoge el `.app` de `Release-iphoneos` y lo empaqueta igual. El `.ipa` es el
+# mismo; solo cambia de dónde se toma el `.app`.
+
+name: iOS · IPA (sin firma)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "CitasMedicas/**"
+      - "Sources/**"
+      - "Tests/**"
+      - "project.yml"
+      - "Package.swift"
+      - ".github/workflows/ipa.yml"
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Compilar IPA sin firma
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Versión de Xcode y Swift
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # Prueba rápida de que el núcleo sigue sano antes de gastar 10 min en el
+      # archive. Si esto falla, el IPA no tendría sentido.
+      - name: Núcleo Swift — compilar y probar
+        run: |
+          swift build
+          swift test
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar CitasMedicas.xcodeproj
+        run: |
+          xcodegen generate
+          xcodebuild -list -project CitasMedicas.xcodeproj
+
+      # ── Camino principal: archive para dispositivo real ────────────────────
+      - name: Archive sin firma (dispositivo real)
+        id: archive
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project CitasMedicas.xcodeproj \
+            -scheme CitasMedicas \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/CitasMedicas.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      # ── Plan B: si el archive falla, se compila igual y se toma el .app ────
+      - name: Plan B — build directo si el archive falla
+        id: planb
+        if: steps.archive.outcome == 'failure'
+        run: |
+          echo "::warning::El archive falló; se intenta el build directo (mismo resultado, otro método)."
+          set -o pipefail
+          xcodebuild build \
+            -project CitasMedicas.xcodeproj \
+            -scheme CitasMedicas \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Empaquetar .ipa (Payload)
+        run: |
+          set -euo pipefail
+          APP_DIR_1="$RUNNER_TEMP/CitasMedicas.xcarchive/Products/Applications"
+          APP_DIR_2="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos"
+
+          APP=""
+          if [ -d "$APP_DIR_1" ]; then
+            APP=$(ls -d "$APP_DIR_1"/*.app 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$APP" ] && [ -d "$APP_DIR_2" ]; then
+            APP=$(ls -d "$APP_DIR_2"/*.app 2>/dev/null | head -1 || true)
+          fi
+
+          if [ -z "$APP" ]; then
+            echo "::error::No se ha generado ningún .app. Revisa el artefacto xcodebuild-log."
+            exit 1
+          fi
+          echo "Se empaqueta: $APP"
+
+          cd "$RUNNER_TEMP"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry CitasMedicas_Unsigned.ipa Payload
+
+          ls -lh CitasMedicas_Unsigned.ipa
+          echo "--- contenido del .ipa ---"
+          unzip -l CitasMedicas_Unsigned.ipa | head -20
+          echo "--- ¿está firmado? (esperado: sin firma) ---"
+          codesign -dv Payload/*.app 2>&1 | head -5 || echo "sin firma, como se esperaba"
+
+      - name: Resumen de la compilación
+        run: |
+          {
+            echo "## IPA de «Citas Médicas» (sin firma)"
+            echo ""
+            echo "- Versión: \`6.7\` (build \`1\`)"
+            echo "- SDK: \`iphoneos\` — compilado para dispositivo real"
+            echo "- Instalable en iPhone: **no** (le falta firma de Apple)"
+            echo "- Tamaño: $(du -h "$RUNNER_TEMP/CitasMedicas_Unsigned.ipa" | cut -f1)"
+            echo "- Método: ${{ steps.archive.outcome == 'success' && 'archive' || 'build directo (plan B)' }}"
+            echo ""
+            echo "Descárgalo del artefacto **CitasMedicas-ipa-unsigned**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CitasMedicas-ipa-unsigned
+          path: ${{ runner.temp }}/CitasMedicas_Unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Subir el log de compilación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore

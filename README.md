@@ -408,10 +408,24 @@ Detalle paso a paso en [`docs/03-workflows.md`](docs/03-workflows.md).
 
 ## Relación con el IPA validado en clase
 
-El IPA que se validó en clase salió del código de `CitasMedicas/` +
-`Sources/CitasMedicasCore/`, que está completo en este repositorio y que el
-workflow **«iOS · build + tests»** compila y prueba en un simulador de iPhone 16.
-Un IPA no se puede volver a firmar fuera de un Mac con cuenta de Apple, así que
-la entrega incluye además el APK de Android para que la app sea ejecutable sin
-Mac. Todos los detalles, incluido el motivo del cambio de repositorio, en
-[`docs/04-relacion-ipa.md`](docs/04-relacion-ipa.md).
+El IPA que se validó en clase se generó a partir de la **versión anterior** de
+este proyecto, publicada en <https://github.com/CravApp/CitasMedicas>, y se
+entregó como enlace.
+
+Este repositorio contiene la **versión final** de esa misma aplicación: el código
+iOS de `CitasMedicas/` + `Sources/CitasMedicasCore/`, con la app Android ya
+separada en `app/` en lugar de mezclada en el mismo árbol.
+
+Para cerrar el requisito del IPA sin depender de un Mac, el repositorio incluye
+el workflow **«iOS · IPA (sin firma)»** en [`ci/ipa.yml`](ci/ipa.yml), que
+empaqueta un `.ipa` con el mismo método que se usó en clase (archive para
+dispositivo real + `Payload/`). Es entregable, pero no instalable: iOS exige
+firma de Apple.
+
+⚠️ Ese workflow **todavía hay que activarlo a mano**: hay que copiar
+`ci/ipa.yml` a `.github/workflows/ipa.yml` desde la web de GitHub, porque el
+token de este sandbox no tiene permiso `workflows`. Los 10 pasos exactos están en
+[`docs/04-relacion-ipa.md` §4.6.1](docs/04-relacion-ipa.md#activar-el-workflow-desde-la-web-paso-a-paso-sin-terminal).
+
+Todos los detalles, la comparación entre ambos repositorios y los pasos para
+generarlo en [`docs/04-relacion-ipa.md`](docs/04-relacion-ipa.md).

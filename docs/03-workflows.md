@@ -1,12 +1,13 @@
 # 3. Workflows de GitHub Actions
 
-El repositorio tiene **dos** workflows y cada uno sirve para una cosa distinta.
-Los dos se ejecutan gratis porque el repositorio es público.
+El repositorio tiene **tres** workflows y cada uno sirve para una cosa distinta.
+Los tres se ejecutan gratis porque el repositorio es público.
 
 | Workflow | Archivo | Runner | Para qué sirve |
 |---|---|---|---|
 | **iOS · build + tests** (activo) | `.github/workflows/ios.yml` | macOS (15-25 min) | Compila la app SwiftUI, corre los tests en simulador y guarda el `.xcresult`. **No compila Android.** |
-| **Android · APK** (hay que activarlo) | `.github/workflows/android-apk.yml` | Linux (3-5 min) | Solo el APK: `flutter analyze`, `flutter test` y `flutter build apk`. Es mucho más rápido porque no instala un simulador de iPhone. |
+| **Android · APK** (activo) | `.github/workflows/android-apk.yml` | Linux (3-5 min) | Solo el APK: `flutter analyze`, `flutter test` y `flutter build apk`. Es mucho más rápido porque no instala un simulador de iPhone. |
+| **iOS · IPA (sin firma)** (hay que activarlo) | `.github/workflows/ipa.yml` | macOS (10-15 min) | Genera un `.ipa` **no instalable** (sin firma de Apple) para entregar. Mismo método que se usó en clase. |
 
 ### ¿Por qué el APK tiene su propio workflow?
 
@@ -14,19 +15,25 @@ Porque son dos cadenas de compilación independientes: iOS necesita **macOS**
 (5-25 min) y Android se compila en **Linux** (3-5 min). Mezclarlas haría que cada
 cambio en Android esperase a que arranque un Mac virtual, y al revés.
 
-⚠️ **Estado actual:** `android-apk.yml` todavía **no está activo**: su borrador
-está en `ci/android-apk.yml` y GitHub no ejecuta nada de ahí (solo lee
-`.github/workflows/`). El motivo es que el token con el que se sube este
-repositorio es una **GitHub App sin el permiso `workflows`**, y GitHub rechaza
-cualquier push que cree o modifique archivos dentro de `.github/workflows/`.
+⚠️ **Estado actual:** `android-apk.yml` **ya está activo** (se activó el 2 de
+diciembre). `ipa.yml` todavía **no**: su borrador está en `ci/ipa.yml` y GitHub
+no ejecuta nada de ahí (solo lee `.github/workflows/`). El motivo es que el token
+con el que se sube este repositorio es una **GitHub App sin el permiso
+`workflows`**, y GitHub rechaza cualquier push que cree o modifique archivos
+dentro de `.github/workflows/`.
 
-**Para activarlo** (una sola vez, desde una cuenta con ese permiso):
+**Para activarlo** (una sola vez), la forma más simple **no necesita terminal**:
+se copia el contenido de `ci/ipa.yml` a un archivo nuevo en
+`.github/workflows/ipa.yml` desde la propia web de GitHub. Los 10 pasos exactos
+están en [`04-relacion-ipa.md`](04-relacion-ipa.md) §4.6.1.
+
+Equivalente por terminal, si hay una cuenta con el permiso `workflows`:
 
 ```bash
 mkdir -p .github/workflows
-cp ci/android-apk.yml .github/workflows/android-apk.yml
-git add .github/workflows/android-apk.yml
-git commit -m "ci: activa el workflow del APK de Android"
+cp ci/ipa.yml .github/workflows/ipa.yml
+git add .github/workflows/ipa.yml
+git commit -m "ci: activa el workflow del IPA"
 git push
 ```
 
@@ -119,9 +126,69 @@ No produce un archivo instalable en el iPhone (eso exige firma de Apple), pero
 Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. Tarda unos
 15-20 minutos porque el runner de macOS tiene que instalar XcodeGen.
 
+### Qué NO produce este workflow
+
+Un `.ipa`. No es un descuido: GitHub Actions no tiene certificado de Apple, y
+**sin firma no se genera un `.ipa` instalable**. El archivo de entrega lo produce
+el workflow siguiente (§3.4).
+
 ---
 
-## 3.4 Qué se comprueba en cada ejecución
+## 3.4 Workflow «iOS · IPA (sin firma)»
+
+Este es el que **cierra el requisito del IPA**. Genera un archivo
+`CitasMedicas_Unsigned.ipa` y lo deja como artefacto descargable.
+
+### Qué es un IPA sin firmar (y qué no)
+
+Un `.ipa` es, literalmente, un **ZIP con una carpeta `Payload/`** que contiene el
+`.app` compilado. Todo lo que hace el workflow es compilar para **dispositivo
+real** (`-sdk iphoneos`), meter ese `.app` en `Payload/` y comprimirlo.
+
+| | IPA sin firma (este workflow) | IPA firmado (cuenta de Apple) |
+|---|---|---|
+| Se descarga | ✅ sí | ✅ sí |
+| Se instala en un iPhone | ❌ **no** | ✅ sí |
+| Vale como prueba de que compila para dispositivo | ✅ sí | ✅ sí |
+| Cuesta | gratis | 99 USD/año |
+
+Sirve como **archivo de entrega** y como prueba de que el proyecto compila para
+un iPhone de verdad (no para simulador). Es exactamente el mismo método con el
+que se generó el IPA que se validó en clase.
+
+### Cómo lanzarlo
+
+Pestaña **Actions** ▸ **«iOS · IPA (sin firma)»** ▸ **«Run workflow»** ▸ rama
+`main` ▸ **Run workflow**. Tarda unos **10-15 minutos**.
+
+Al terminar, entra en la ejecución y baja el artefacto
+**`CitasMedicas-ipa-unsigned`** (caduca a los 30 días). Si algo falla, el
+artefacto **`xcodebuild-log`** trae el log completo de `xcodebuild`.
+
+### Qué hace, paso a paso
+
+1. `swift build` + `swift test` — corta en seco si el núcleo está roto, antes de
+   gastar 10 minutos en el archive.
+2. `brew install xcodegen` y `xcodegen generate` — **obligatorio aquí**: el
+   `.xcodeproj` no está en git (lo ignora `.gitignore`), así que hay que
+   regenerarlo en el runner.
+3. `xcodebuild archive … -sdk iphoneos` con `CODE_SIGNING_ALLOWED=NO`.
+4. **Plan B automático**: si el `archive` falla, repite con `xcodebuild build`
+   hacia `Release-iphoneos` y toma el `.app` de ahí. El `.ipa` resultante es el
+   mismo; solo cambia de dónde sale el `.app`. Así el workflow no se queda en rojo
+   por un detalle del método, y el log igual queda guardado.
+5. `mkdir Payload && cp -R …app Payload/ && zip -qry` → el `.ipa`.
+6. `codesign -dv` para dejar en el log la prueba de que va sin firma.
+7. Sube el artefacto `CitasMedicas-ipa-unsigned` y el resumen en la página de la
+   ejecución.
+
+> ⚠️ Este workflow **todavía no está activo**: su borrador está en
+> `ci/ipa.yml`. Para activarlo, los pasos manuales están en
+> [`04-relacion-ipa.md`](04-relacion-ipa.md) §4.6.1.
+
+---
+
+## 3.5 Qué se comprueba en cada ejecución
 
 | Comprobación | Dónde | Resultado esperado |
 |---|---|---|
@@ -132,10 +199,11 @@ Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. 
 | Análisis estático Dart | `flutter analyze` | sin avisos |
 | Reglas del espejo funcional | `flutter test` | 28 / 28 |
 | APK instalable | `flutter build apk --release` | artefacto `citas-medicas-apk` (workflow **Android · APK**) |
+| IPA de entrega (`.ipa` sin firma) | `xcodebuild archive -sdk iphoneos` | artefacto `CitasMedicas-ipa-unsigned` (workflow **iOS · IPA**)
 
 ---
 
-## 3.5 Si un workflow falla
+## 3.6 Si un workflow falla
 
 1. Abre la ejecución en **Actions** y despliega el paso en rojo: el mensaje de
    error está en el log de ese paso.
@@ -144,5 +212,5 @@ Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. 
    cuál falló con su aserción.
 4. Para volver a intentarlo: botón **«Re-run jobs»** en la misma ejecución.
 
-Los dos workflows se pueden lanzar a mano cuando se quiera; no dependen de que
+Los tres workflows se pueden lanzar a mano cuando se quiera; no dependen de que
 haya cambios en el código.

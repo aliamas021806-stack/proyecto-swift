@@ -9,8 +9,8 @@ Firebase.
 |---|---|
 | [`01-funciones.md`](01-funciones.md) | Qué hace la aplicación: pantallas, roles, reglas de negocio y modelo de datos. |
 | [`02-integrantes.md`](02-integrantes.md) | Integrantes del equipo, roles de trabajo y metodología. |
-| [`03-workflows.md`](03-workflows.md) | Los dos workflows de GitHub Actions: cómo ejecutarlos y descargar el APK. |
-| [`04-relacion-ipa.md`](04-relacion-ipa.md) | **Relación con el IPA validado en clase**: qué se conserva, qué cambió y qué repositorio corresponde. |
+| [`03-workflows.md`](03-workflows.md) | Los tres workflows de GitHub Actions: cómo ejecutarlos y descargar el APK o el IPA. |
+| [`04-relacion-ipa.md`](04-relacion-ipa.md) | **Relación con el IPA validado en clase**: repositorio de origen (`CravApp/CitasMedicas`), qué se conserva, qué cambió y cómo generar un IPA de esta versión. |
 | [`05-fuentes.md`](05-fuentes.md) | Fuentes, librerías y documentación consultada. |
 
 ---
@@ -24,8 +24,9 @@ Firebase.
 ├─ Sources/CitasMedicasCore ← lógica pura compartida por iOS (Swift puro)
 ├─ Tests/                   ← 115 pruebas Swift + 6 pruebas de interfaz
 ├─ preview/                 ← espejo web navegable del mismo código Dart
+├─ ci/                      ← workflows pendientes de activar (IPA)
 ├─ docs/                    ← esta documentación
-└─ .github/workflows/       ← dos workflows: «iOS · build + tests» y «Android · APK»
+└─ .github/workflows/       ← «iOS · build + tests» y «Android · APK» activos
 ```
 
 ## Estado verificado (última ejecución de los workflows)

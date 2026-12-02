@@ -145,8 +145,9 @@ Los valores **públicos** del proyecto (project id, API key web) están en
   `android-apk.yml` (APK instalable) e `ios.yml` (build + tests en simulador).
 - Documentación de entrega en [`docs/`](docs/README.md).
 - APK publicado en **Releases ▸ v6.7.0**.
-- `ci/android-apk.yml` está listo pero sin activar: el token del sandbox no tiene
-  permiso `workflows` (ver `docs/03-workflows.md` §3.2).
+- `ci/ipa.yml` está listo pero sin activar: genera el **IPA sin firma**. El token
+  del sandbox no tiene permiso `workflows`, así que hay que añadirlo a mano
+  (pasos en `docs/04-relacion-ipa.md` §4.6.1).
 
 > El archivo `ci/ios.yml` se eliminó: era una copia antigua del workflow de iOS
 > que GitHub nunca ejecutaba (solo lee `.github/workflows/`) y solo generaba
