@@ -1,17 +1,13 @@
 # 2. Integrantes del equipo
 
-> **Nota para el equipo:** la lista de abajo se completa con los datos reales de
-> cada integrante. Los apartados marcados con **[completar]** no se pueden
-> deducir del código; hay que escribirlos antes de entregar.
-
 ## 2.1 Integrantes
 
-| # | Nombre y apellidos | Rol en el equipo | Correo |
-|---|---|---|---|
-| 1 | **[completar]** | Coordinación y app iOS (SwiftUI) | **[completar]** |
-| 2 | **[completar]** | App Android (Flutter) y CI/CD | **[completar]** |
-| 3 | **[completar]** | Backend Firebase y modelo de datos | **[completar]** |
-| 4 | **[completar]** | Pruebas y documentación | **[completar]** |
+| # | Nombre y apellidos | Rol en el equipo |
+|---|---|---|
+| 1 | Alvarado Suarez, Alissa Milagro | Coordinación y app iOS (SwiftUI) |
+| 2 | Cabeza Molina, Alejandra Constanza | App Android (Flutter) y CI/CD |
+| 3 | Caro Saldaña, Joel Renato | Backend Firebase y modelo de datos |
+| 4 | Gonzales Quintanilla, Jesús Abdel | Pruebas y documentación |
 
 > Si el proyecto lo hizo una sola persona, se deja una única fila y se indica
 > «Trabajo individual» en la columna de rol.
@@ -20,13 +16,13 @@
 
 | Área | Qué incluye | Responsable |
 |---|---|---|
-| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView`, tema y paleta | **[completar]** |
-| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | **[completar]** |
-| Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | **[completar]** |
-| Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | **[completar]** |
-| Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | **[completar]** |
-| CI/CD | `.github/workflows/`: build+tests de iOS (activo) y APK de Android | **[completar]** |
-| Documentación | Carpeta `docs/` y `README.md` | **[completar]** |
+| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView`, tema y paleta | Alvarado Suarez, Alissa Milagro |
+| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | Alvarado Suarez, Alissa Milagro |
+| Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | Cabeza Molina, Alejandra Constanza |
+| Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | Gonzales Quintanilla, Jesús Abdel |
+| Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | Gonzales Quintanilla, Jesús Abdel |
+| CI/CD | `.github/workflows/`: APK de Android e IPA de iOS (sin firma) | Cabeza Molina, Alejandra Constanza |
+| Documentación | Carpeta `docs/` y `README.md` | Caro Saldaña, Joel Renato |
 
 ## 2.3 Metodología
 
@@ -47,8 +43,12 @@
 | Repositorio | <https://github.com/aliamas021806-stack/proyecto-swift> |
 | Rama de entrega | `main` |
 | Documentación | carpeta [`docs/`](README.md) |
-| APK | [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0), o workflow **«Android · APK»** ▸ artefacto `citas-medicas-apk` (hay que activarlo, ver [`03-workflows.md`](03-workflows.md) §3.2) |
+| APK (instalable en Android) | workflow **«Android · APK»** ▸ artefacto `citas-medicas-apk`, o [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0) |
+| IPA (entrega, sin firma) | workflow **«iOS · IPA (sin firma)»** ▸ artefacto `CitasMedicas-ipa-unsigned` |
 | Código de la app iOS (origen del IPA) | carpeta `CitasMedicas/` |
+| Repositorio del IPA validado en clase | <https://github.com/CravApp/CitasMedicas> |
 
-Ver [`04-relacion-ipa.md`](04-relacion-ipa.md) para la relación entre este
-repositorio y el IPA validado en clase.
+Los tres workflows están **activos** en `.github/workflows/`: `android-apk.yml`,
+`ios.yml` e `ipa.yml`. Cómo lanzarlos y qué artefacto produce cada uno, en
+[`03-workflows.md`](03-workflows.md). La relación entre este repositorio y el IPA
+validado en clase, en [`04-relacion-ipa.md`](04-relacion-ipa.md).
