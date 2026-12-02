@@ -16,13 +16,13 @@
 
 | Área | Qué incluye | Responsable |
 |---|---|---|
-| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView`, tema y paleta | **[completar]** |
-| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | **[completar]** |
-| Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | **[completar]** |
-| Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | **[completar]** |
-| Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | **[completar]** |
-| CI/CD | `.github/workflows/`: APK de Android y build+tests de iOS | **[completar]** |
-| Documentación | Carpeta `docs/` y `README.md` | **[completar]** |
+| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView`, tema y paleta | Alvarado Suarez, Alissa Milagro |
+| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | Alvarado Suarez, Alissa Milagro |
+| Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | Cabeza Molina, Alejandra Constanza|
+| Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | Gonzales Quintanilla, Jesús Abdel| |
+| Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | Gonzales Quintanilla, Jesús Abdel| |
+| CI/CD | `.github/workflows/`: APK de Android y build+tests de iOS | Cabeza Molina, Alejandra Constanza |
+| Documentación | Carpeta `docs/` y `README.md` | Caro Saldaña, Joel Renato |
 
 ## 2.3 Metodología
 
