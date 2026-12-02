@@ -359,16 +359,29 @@ La carpeta `app/` contiene la misma aplicación en Flutter. No es una maqueta: e
 la app completa, con las mismas pantallas, los mismos tres roles y las mismas
 reglas de negocio, hablando con el mismo Firebase por REST.
 
-### Cómo obtener el APK
+### Descargar el APK (ya compilado)
+
+**[Releases ▸ v6.7.0](../../releases/tag/v6.7.0)** — descarga directa:
+
+| Archivo | Tamaño | Cuándo usarlo |
+|---|---|---|
+| `apk-citas-medicas-arm64-v8a.apk` | 16 MB | **Recomendado**: móviles Android actuales. |
+| `apk-citas-medicas-armeabi-v7a.apk` | 14 MB | Móviles antiguos de 32 bits. |
+| `apk-citas-medicas-universal.apk` | 46 MB | Sirve para todos. |
+
+Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».
+
+### Regenerarlo desde GitHub Actions
 
 1. Pestaña **Actions** ▸ workflow **«iOS · build + tests»** ▸ **«Run workflow»**
-   (ese workflow compila también la app Android).
-2. Al terminar (≈15-25 min) entra en la ejecución y baja el artefacto
-   **`citas-medicas-apk`**. Hay además un workflow rápido solo para el APK en
-   `ci/android-apk.yml`, listo para activarse (ver `docs/03-workflows.md`).
-3. Dentro hay cuatro APK: usa `citas-medicas-arm64-v8a.apk` (el más ligero) o
-   `citas-medicas-universal.apk` si no sabes qué arquitectura tiene el teléfono.
-4. Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».
+   (ese workflow compila también la app Android y publica el artefacto
+   **`citas-medicas-apk`**).
+2. Al terminar (≈15-25 min) entra en la ejecución y baja el artefacto.
+
+> El token de este entorno no tiene permiso `workflows` de GitHub, así que el
+> workflow rápido solo-APK quedó en `ci/android-apk.yml` listo para copiarse a
+> `.github/workflows/` desde una cuenta con ese permiso (ver
+> [`docs/03-workflows.md`](docs/03-workflows.md) §3.2).
 
 | Dato | Valor |
 |---|---|

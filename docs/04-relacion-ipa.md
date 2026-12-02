@@ -12,7 +12,7 @@ Este documento responde a los tres puntos que pidió el profesor sobre la
 | ¿Es el mismo proyecto que se validó en clase? | **Sí, es la misma aplicación «Citas Médicas»**, con las mismas funciones y el mismo backend (Firebase `citas-medicas-e19ca`). |
 | ¿Por qué cambió el repositorio? | El repositorio anterior no cumplía los requisitos de entrega (no tenía workflow que produjera un APK ni carpeta de documentación). Se creó **este** repositorio con el proyecto completo y la infraestructura que faltaba. |
 | ¿Dónde está el IPA? | El IPA se generó en clase y **no se puede producir aquí**: un IPA necesita firma de Apple (`Provisioning Profile` + certificado de distribución), y los runners de GitHub no pueden firmar apps de iOS sin una cuenta de desarrollador de Apple. |
-| ¿Qué se entrega en su lugar? | (a) el **código iOS completo** que genera ese IPA, compilado y probado en un simulador real desde GitHub Actions; (b) el **APK de Android instalable** de la misma aplicación; (c) esta documentación que enlaza ambos. |
+| ¿Qué se entrega en su lugar? | (a) el **código iOS completo** que genera ese IPA, compilado y probado en un simulador real desde GitHub Actions; (b) el **APK de Android instalable** de la misma aplicación, publicado en [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0); (c) esta documentación que enlaza ambos. |
 | ¿Hay que crear un repositorio aparte para el IPA? | **No.** Este repositorio ya contiene la app iOS de la que salió el IPA. Ese es el enlace que pide el profesor. |
 
 ---
@@ -56,6 +56,7 @@ compila y prueba en cada ejecución.
 | Workflow **Android · APK** | Producir un archivo instalable y ejecutable desde GitHub. |
 | App **Android en Flutter** (`app/`) | Es el mismo producto en Android: sirve para entregar un APK y para revisar las pantallas sin Mac. |
 | Carpeta **`docs/`** | Los documentos MD que pide el profesor. |
+| **Release v6.7.0** | El APK ya compilado, descargable en un clic. |
 | Corrección de **6 errores de compilación** | El workflow de iOS no compilaba; ya compila. |
 | Aislamiento de las **pruebas de interfaz** | La sesión se heredaba entre tests y 3 de 6 fallaban; ahora pasan los 6. |
 

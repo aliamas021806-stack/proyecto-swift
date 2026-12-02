@@ -31,7 +31,22 @@ artefacto se obtiene igual desde **«iOS · build + tests»**.
 
 ---
 
-## 3.1 Cómo obtener el APK (paso a paso)
+## 3.1 El APK ya está publicado (método más rápido)
+
+En la sección **Releases** del repositorio hay un release con los APK ya
+compilados. Es la forma más rápida de descargarlo:
+
+<https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0>
+
+| Archivo del release | Tamaño | Cuándo usarlo |
+|---|---|---|
+| `apk-citas-medicas-arm64-v8a.apk` | 16 MB | **Recomendado**: casi cualquier móvil actual. |
+| `apk-citas-medicas-armeabi-v7a.apk` | 14 MB | Móviles antiguos de 32 bits. |
+| `apk-citas-medicas-universal.apk` | 46 MB | Sirve para todos; úsalo si no sabes la arquitectura. |
+
+---
+
+## 3.2 Cómo generarlo tú mismo desde GitHub Actions (paso a paso)
 
 1. Entra al repositorio en GitHub y abre la pestaña **Actions**.
 2. En la lista de la izquierda elige **«iOS · build + tests»**.
@@ -78,7 +93,7 @@ es un APK instalable y verificable, no una publicación en la tienda.
 
 ---
 
-## 3.2 Workflow «iOS · build + tests»
+## 3.3 Workflow «iOS · build + tests»
 
 No produce un archivo instalable en el iPhone (eso exige firma de Apple), pero
 **sí demuestra que el proyecto compila y que las reglas de negocio se cumplen**:
@@ -97,7 +112,7 @@ Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. 
 
 ---
 
-## 3.3 Qué se comprueba en cada ejecución
+## 3.4 Qué se comprueba en cada ejecución
 
 | Comprobación | Dónde | Resultado esperado |
 |---|---|---|
@@ -111,7 +126,7 @@ Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. 
 
 ---
 
-## 3.4 Si un workflow falla
+## 3.5 Si un workflow falla
 
 1. Abre la ejecución en **Actions** y despliega el paso en rojo: el mensaje de
    error está en el log de ese paso.
