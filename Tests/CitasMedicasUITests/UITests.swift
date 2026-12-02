@@ -14,7 +14,8 @@
 //      xcodebuild test -scheme CitasMedicas \
 //        -destination 'platform=iOS Simulator,name=iPhone 15'
 //
-//  En GitHub Actions lo hace .github/workflows/ios.yml automáticamente.
+//  En GitHub Actions lo hace ci/ios.yml automáticamente (hay que moverlo antes
+//  a .github/workflows/ios.yml desde tu cuenta, que sí tiene permiso workflows).
 //
 
 import XCTest

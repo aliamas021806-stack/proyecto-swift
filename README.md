@@ -71,7 +71,18 @@ Resultado actual: **97 tests, 0 fallos**.
 ### Opción 4 — Compilar y probar en la nube, sin Mac (GitHub Actions)
 
 GitHub regala **runners macOS** (las "mini Mac" de la nube) para repositorios
-públicos. El workflow ya está escrito: `.github/workflows/ios.yml`.
+públicos. El workflow está escrito y guardado en **`ci/ios.yml`**.
+
+> **¿Por qué no está en `.github/workflows/`?** Porque el token de la GitHub App
+> con la que se subió este proyecto no tiene el permiso `workflows`, y GitHub
+> rechaza cualquier push que cree o modifique archivos en `.github/workflows/`.
+> Para activarlo, mueve el archivo a su sitio (con tu cuenta personal, que sí
+> tiene ese permiso):
+>
+> ```bash
+> mkdir -p .github/workflows && git mv ci/ios.yml .github/workflows/ios.yml
+> git commit -m "ci: activa el workflow de iOS" && git push
+> ```
 
 1. Sube el repo a GitHub.
 2. Pestaña **Actions** ▸ **iOS · build + tests** ▸ **Run workflow**.

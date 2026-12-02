@@ -25,7 +25,7 @@ on:
       - "Tests/**"
       - "project.yml"
       - "Package.swift"
-      - ".github/workflows/ios.yml"
+      - "ci/ios.yml"
   pull_request:
     paths:
       - "CitasMedicas/**"
