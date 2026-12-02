@@ -1,0 +1,142 @@
+# GitHub Actions — APK de Android «Citas Médicas»
+#
+# Compila la app Flutter de `app/` y publica el APK instalable como artefacto.
+# No necesitas Android Studio ni un teléfono conectado: el runner de Linux de
+# GitHub hace el trabajo y tú solo descargas el archivo.
+#
+# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`. Para activarlo hay que copiarlo a
+# `.github/workflows/android-apk.yml` desde una cuenta con permiso `workflows`
+# (GitHub rechaza los push que crean o modifican workflows con un token de
+# GitHub App sin ese permiso). Mientras no se active, el APK se obtiene desde el
+# workflow «iOS · build + tests», que también compila la app Android.
+# Ver docs/03-workflows.md §3.1.
+#
+# Cómo obtener el APK (cuando esté activo):
+#   1. Pestaña «Actions» ▸ «Android · APK» ▸ «Run workflow».
+#   2. Al terminar (≈3-5 min) entra en la ejecución y baja «citas-medicas-apk».
+#   3. Dentro están:
+#        · citas-medicas-universal.apk     → sirve para cualquier teléfono
+#        · citas-medicas-arm64-v8a.apk     → el más ligero (móviles modernos)
+#        · citas-medicas-armeabi-v7a.apk   → móviles antiguos de 32 bits
+#
+# Notas:
+#   · El APK va firmado con la clave de depuración de Android: se instala con
+#     «instalar desde orígenes desconocidos», pero NO sirve para Google Play.
+#     Para publicar hay que crear un keystore propio (ver docs/03-workflows.md).
+#   · La app arranca en MODO DEMO si no encuentra credenciales de Firebase, así
+#     que el APK es navegable sin configurar nada.
+
+name: Android · APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "app/**"
+      - "ci/android-apk.yml"
+  pull_request:
+    paths:
+      - "app/**"
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Misma versión que se usó para desarrollar y verificar el proyecto.
+      - name: Instalar Flutter 3.35.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.4"
+          channel: stable
+          cache: true
+
+      - name: Versiones del entorno
+        run: |
+          flutter --version
+          java -version
+
+      - name: Dependencias
+        working-directory: app
+        run: flutter pub get
+
+      - name: Análisis estático
+        working-directory: app
+        run: flutter analyze
+
+      - name: Pruebas del espejo funcional
+        working-directory: app
+        run: flutter test
+
+      # `--split-per-abi` produce un APK por arquitectura (mucho más ligeros)
+      # y además `assembleRelease` deja el universal.
+      - name: Compilar APK (release)
+        working-directory: app
+        run: flutter build apk --release --split-per-abi
+
+      - name: Renombrar los APK
+        run: |
+          mkdir -p dist
+          cd app/build/app/outputs/flutter-apk
+          cp app-arm64-v8a-release.apk      "$GITHUB_WORKSPACE/dist/citas-medicas-arm64-v8a.apk"
+          cp app-armeabi-v7a-release.apk    "$GITHUB_WORKSPACE/dist/citas-medicas-armeabi-v7a.apk"
+          cp app-x86_64-release.apk         "$GITHUB_WORKSPACE/dist/citas-medicas-x86_64.apk"
+          # Universal: se vuelve a compilar sin split más abajo si no existiera.
+          if [ -f app-release.apk ]; then
+            cp app-release.apk "$GITHUB_WORKSPACE/dist/citas-medicas-universal.apk"
+          fi
+          ls -lh "$GITHUB_WORKSPACE/dist"
+
+      - name: Compilar APK universal
+        working-directory: app
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "$GITHUB_WORKSPACE/dist/citas-medicas-universal.apk"
+          ls -lh "$GITHUB_WORKSPACE/dist"
+
+      - name: Resumen de la compilación
+        run: |
+          {
+            echo "## APK de «Citas Médicas»"
+            echo ""
+            echo "Paquete: \`com.example.citas_medicas\` · versión \`6.7.0+1\`"
+            echo ""
+            echo "| Archivo | Tamaño | Para qué sirve |"
+            echo "|---|---|---|"
+            for f in "$GITHUB_WORKSPACE"/dist/*.apk; do
+              echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | $( \
+                case "$(basename "$f")" in \
+                  *universal*) echo "cualquier teléfono Android";; \
+                  *arm64*) echo "móviles modernos (recomendado)";; \
+                  *armeabi*) echo "móviles antiguos de 32 bits";; \
+                  *) echo "emuladores x86";; \
+                esac) |"
+            done
+            echo ""
+            echo "Descárgalos desde el artefacto **citas-medicas-apk** de esta ejecución."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: citas-medicas-apk
+          path: dist/*.apk
+          retention-days: 30
+          if-no-files-found: error
