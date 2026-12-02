@@ -105,6 +105,20 @@ class _DesktopShellState extends State<DesktopShell> {
         final anchoVentana = MediaQuery.of(context).size.width;
         final lado = anchoVentana >= 1000;
 
+        // En un teléfono real (o en una ventana estrecha) no se dibuja el marco
+        // de iPhone ni el panel de diagnóstico: la app ocupa la pantalla
+        // completa, tal como se vería instalada. El marco solo tiene sentido
+        // como simulador de escritorio.
+        if (anchoVentana < 600) {
+          return Scaffold(
+            backgroundColor: P.background,
+            body: _AppDentroDelMarco(
+              pestanaInicial: widget.pestanaInicial,
+              rolDeRegistro: widget.rolDeRegistro,
+            ),
+          );
+        }
+
         final telefono = _marco(
           spec,
           child: _AppDentroDelMarco(

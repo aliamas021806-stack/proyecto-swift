@@ -4,12 +4,14 @@
 # No necesitas Android Studio ni un teléfono conectado: el runner de Linux de
 # GitHub hace el trabajo y tú solo descargas el archivo.
 #
-# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`. Para activarlo hay que copiarlo a
-# `.github/workflows/android-apk.yml` desde una cuenta con permiso `workflows`
-# (GitHub rechaza los push que crean o modifican workflows con un token de
-# GitHub App sin ese permiso). Mientras no se active, el APK se obtiene desde el
-# workflow «iOS · build + tests», que también compila la app Android.
-# Ver docs/03-workflows.md §3.1.
+# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`: GitHub NO lo ejecuta aquí, porque solo
+# lee `.github/workflows/`. Para activarlo hay que copiarlo a
+# `.github/workflows/android-apk.yml` (10 segundos, ver docs/03-workflows.md §3).
+#
+# IMPORTANTE: el workflow «iOS · build + tests» NO compila Android. Solo hace
+# `swift build` + `swift test` + `xcodebuild`. Mientras este workflow no esté
+# activo, el APK se obtiene de la sección Releases del repositorio
+# (https://github.com/aliamas021806-stack/proyecto-swift/releases), no de Actions.
 #
 # Cómo obtener el APK (cuando esté activo):
 #   1. Pestaña «Actions» ▸ «Android · APK» ▸ «Run workflow».
@@ -34,7 +36,7 @@ on:
     branches: [main, master]
     paths:
       - "app/**"
-      - "ci/android-apk.yml"
+      - ".github/workflows/android-apk.yml"
   pull_request:
     paths:
       - "app/**"
@@ -97,13 +99,25 @@ jobs:
           cp app-arm64-v8a-release.apk      "$GITHUB_WORKSPACE/dist/citas-medicas-arm64-v8a.apk"
           cp app-armeabi-v7a-release.apk    "$GITHUB_WORKSPACE/dist/citas-medicas-armeabi-v7a.apk"
           cp app-x86_64-release.apk         "$GITHUB_WORKSPACE/dist/citas-medicas-x86_64.apk"
-          # Universal: se vuelve a compilar sin split más abajo si no existiera.
-          if [ -f app-release.apk ]; then
-            cp app-release.apk "$GITHUB_WORKSPACE/dist/citas-medicas-universal.apk"
-          fi
           ls -lh "$GITHUB_WORKSPACE/dist"
 
-      - name: Compilar APK universal
+      # `assembleRelease` deja además un APK universal (sin split), que sirve
+      # para cualquier teléfono. Se copia si Gradle lo generó; si no, el paso
+      # siguiente lo compila aparte.
+      - name: Copiar APK universal si existe
+        id: universal
+        run: |
+          SRC="app/build/app/outputs/flutter-apk/app-release.apk"
+          if [ -f "$SRC" ]; then
+            cp "$SRC" "$GITHUB_WORKSPACE/dist/citas-medicas-universal.apk"
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+            ls -lh "$GITHUB_WORKSPACE/dist"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilar APK universal (solo si falta)
+        if: steps.universal.outputs.existe == 'false'
         working-directory: app
         run: |
           flutter build apk --release

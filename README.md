@@ -7,7 +7,7 @@ plataformas.
 | Carpeta | Qué es | Cómo se ejecuta |
 |---|---|---|
 | `CitasMedicas/` + `Sources/` | **App iOS** nativa en SwiftUI (el código del IPA validado en clase) | Xcode en un Mac, o GitHub Actions (compila y prueba en simulador) |
-| `app/` | **App Android** en Flutter | GitHub Actions ▸ **iOS · build + tests** ▸ artefacto `citas-medicas-apk` |
+| `app/` | **App Android** en Flutter (fuente del APK) | GitHub Actions ▸ **Android · APK** ▸ artefacto `citas-medicas-apk` · o [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0) |
 | `preview/` | Espejo web navegable del mismo código Dart | navegador (puerto 5060 del sandbox) |
 
 📚 **Documentación de entrega:** [`docs/`](docs/README.md)
@@ -373,15 +373,16 @@ Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».
 
 ### Regenerarlo desde GitHub Actions
 
-1. Pestaña **Actions** ▸ workflow **«iOS · build + tests»** ▸ **«Run workflow»**
-   (ese workflow compila también la app Android y publica el artefacto
-   **`citas-medicas-apk`**).
-2. Al terminar (≈15-25 min) entra en la ejecución y baja el artefacto.
+1. Primero **activa el workflow del APK** (una sola vez): copia
+   `ci/android-apk.yml` a `.github/workflows/android-apk.yml`. Instrucciones en
+   [`docs/03-workflows.md`](docs/03-workflows.md) §3.
+2. Pestaña **Actions** ▸ workflow **«Android · APK»** ▸ **«Run workflow»**.
+3. Al terminar (≈3-5 min) entra en la ejecución y baja el artefacto
+   **`citas-medicas-apk`**.
 
-> El token de este entorno no tiene permiso `workflows` de GitHub, así que el
-> workflow rápido solo-APK quedó en `ci/android-apk.yml` listo para copiarse a
-> `.github/workflows/` desde una cuenta con ese permiso (ver
-> [`docs/03-workflows.md`](docs/03-workflows.md) §3.2).
+> El workflow **«iOS · build + tests»** NO compila Android: solo hace
+> `swift build`, `swift test` y `xcodebuild`. El APK sale del workflow
+> **«Android · APK»** o de la sección **Releases**.
 
 | Dato | Valor |
 |---|---|

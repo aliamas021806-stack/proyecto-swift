@@ -25,7 +25,7 @@
 | Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | **[completar]** |
 | Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | **[completar]** |
 | Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | **[completar]** |
-| CI/CD | `.github/workflows/`: APK de Android y build+tests de iOS | **[completar]** |
+| CI/CD | `.github/workflows/`: build+tests de iOS (activo) y APK de Android | **[completar]** |
 | Documentación | Carpeta `docs/` y `README.md` | **[completar]** |
 
 ## 2.3 Metodología
@@ -47,7 +47,7 @@
 | Repositorio | <https://github.com/aliamas021806-stack/proyecto-swift> |
 | Rama de entrega | `main` |
 | Documentación | carpeta [`docs/`](README.md) |
-| APK | workflow **«iOS · build + tests»** ▸ artefacto `citas-medicas-apk` |
+| APK | [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0), o workflow **«Android · APK»** ▸ artefacto `citas-medicas-apk` (hay que activarlo, ver [`03-workflows.md`](03-workflows.md) §3) |
 | Código de la app iOS (origen del IPA) | carpeta `CitasMedicas/` |
 
 Ver [`04-relacion-ipa.md`](04-relacion-ipa.md) para la relación entre este

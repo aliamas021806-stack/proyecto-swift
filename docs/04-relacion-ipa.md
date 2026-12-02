@@ -21,8 +21,9 @@ Este documento responde a los tres puntos que pidió el profesor sobre la
 
 - **Repositorio anterior:** no cumplía los requisitos → se abandonó.
 - **Repositorio definitivo:** <https://github.com/aliamas021806-stack/proyecto-swift> (rama `main`).
-- **Contenido:** app iOS (SwiftUI) + app Android (Flutter) + núcleo compartido +
-  pruebas + los dos workflows + esta documentación.
+- **Contenido:** app iOS (SwiftUI) + app Android (Flutter en `app/`) + núcleo
+  compartido + pruebas + los workflows (`ios.yml` activo y `android-apk.yml` en
+  `ci/`, pendiente de activar) + esta documentación.
 
 Por tanto, **este es el repositorio único de entrega**. No hace falta abrir otro
 para el IPA: el IPA salió de `CitasMedicas/` + `Sources/CitasMedicasCore/`, que

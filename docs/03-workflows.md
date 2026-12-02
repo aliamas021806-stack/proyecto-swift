@@ -5,18 +5,20 @@ Los dos se ejecutan gratis porque el repositorio es público.
 
 | Workflow | Archivo | Runner | Para qué sirve |
 |---|---|---|---|
-| **iOS · build + tests** (activo) | `.github/workflows/ios.yml` | macOS (15-25 min) | Compila la app SwiftUI, corre los tests en simulador **y compila la app Android para publicar el APK**. |
-| **Android · APK** (rápido, opcional) | `ci/android-apk.yml` | Linux (2-4 min) | Solo el APK: no instala un simulador de iPhone, así que tarda mucho menos. |
+| **iOS · build + tests** (activo) | `.github/workflows/ios.yml` | macOS (15-25 min) | Compila la app SwiftUI, corre los tests en simulador y guarda el `.xcresult`. **No compila Android.** |
+| **Android · APK** (hay que activarlo) | `.github/workflows/android-apk.yml` | Linux (3-5 min) | Solo el APK: `flutter analyze`, `flutter test` y `flutter build apk`. Es mucho más rápido porque no instala un simulador de iPhone. |
 
-### ¿Por qué el APK sale del workflow de iOS?
+### ¿Por qué el APK tiene su propio workflow?
 
-Porque el token con el que se sube este repositorio es una **GitHub App sin el
-permiso `workflows`**: GitHub rechaza cualquier push que **cree o modifique**
-archivos dentro de `.github/workflows/`. Por eso el trabajo de Android se añadió
-al workflow que **ya existía** (`ios.yml`), que sí se puede modificar.
+Porque son dos cadenas de compilación independientes: iOS necesita **macOS**
+(5-25 min) y Android se compila en **Linux** (3-5 min). Mezclarlas haría que cada
+cambio en Android esperase a que arranque un Mac virtual, y al revés.
 
-`ci/android-apk.yml` es la versión «solo APK», lista para usar. Para activarla,
-basta con copiarla a su sitio desde una cuenta con permiso `workflows`:
+⚠️ **Estado actual:** `android-apk.yml` todavía **no está activo**, porque el
+token con el que se sube este repositorio es una **GitHub App sin el permiso
+`workflows`**: GitHub rechaza cualquier push que cree o modifique archivos dentro
+de `.github/workflows/`. El archivo está completo y probado en `ci/android-apk.yml`;
+para activarlo basta con copiarlo a su sitio desde una cuenta con ese permiso.
 
 ```bash
 mkdir -p .github/workflows
@@ -26,8 +28,9 @@ git commit -m "ci: activa el workflow del APK de Android"
 git push
 ```
 
-A partir de ahí, el APK tarda 2-4 min en lugar de 20. Mientras no se active, el
-artefacto se obtiene igual desde **«iOS · build + tests»**.
+A partir de ahí, el APK tarda 2-4 min en lugar de 20. **Mientras no se active,
+el APK se descarga de la sección Releases**, no de la pestaña Actions (el
+workflow de iOS no compila Android).
 
 ---
 
@@ -48,14 +51,20 @@ compilados. Es la forma más rápida de descargarlo:
 
 ## 3.2 Cómo generarlo tú mismo desde GitHub Actions (paso a paso)
 
-1. Entra al repositorio en GitHub y abre la pestaña **Actions**.
-2. En la lista de la izquierda elige **«iOS · build + tests»**.
-3. Pulsa **«Run workflow»** ▸ rama `main` ▸ **«Run workflow»**.
-4. Espera a que termine en verde (≈15-25 minutos; compila también iOS).
-5. Entra en la ejecución y baja el artefacto **`citas-medicas-apk`** (el trabajo
-   *APK de Android* publica su propio artefacto, separado de los resultados de
-   iOS).
-6. Dentro del ZIP hay cuatro archivos:
+La forma rápida y **ya disponible** es el release: no hay que esperar a que
+termine ninguna compilación.
+
+1. Entra en <https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0>.
+2. Baja el APK que necesites de la tabla de arriba.
+3. Cópialo al teléfono, ábrelo y acepta **«Instalar apps desconocidas»**.
+
+Si además quieres generarlo tú mismo desde GitHub Actions, primero hay que
+**activar el workflow** (ver §3.2) y después:
+
+1. Pestaña **Actions** ▸ **«Android · APK»** ▸ **Run workflow** ▸ rama `main`.
+2. Espera a que termine en verde (≈3-5 min).
+3. Entra en la ejecución y baja el artefacto **`citas-medicas-apk`**.
+4. Dentro del ZIP hay cuatro archivos, uno por arquitectura.
 
 | Archivo | Tamaño aproximado | Cuándo usarlo |
 |---|---|---|
@@ -64,12 +73,10 @@ compilados. Es la forma más rápida de descargarlo:
 | `citas-medicas-x86_64.apk` | ≈18 MB | Emuladores de Android Studio. |
 | `citas-medicas-universal.apk` | ≈48 MB | Sirve para todos; úsalo si dudas qué arquitectura tiene el teléfono. |
 
-7. Copia el `.apk` al teléfono, ábrelo y acepta **«Instalar apps desconocidas»**
-   para el navegador o el explorador de archivos que uses.
-
-> El workflow también se lanza **automáticamente** en cada `push` a `main` que
-> toque las carpetas `app/`, `CitasMedicas/`, `Sources/` o `Tests/`, así que el
-> APK se regenera solo cuando cambia el código.
+> El workflow se lanza **automáticamente** en cada `push` a `main` que toque la
+> carpeta `app/` (o el propio `.github/workflows/android-apk.yml`). Los cambios
+> en `CitasMedicas/`, `Sources/` o `Tests/` **no** lo lanzan: esos los cubre el
+> workflow de iOS.
 
 ### Datos del APK
 
@@ -122,7 +129,7 @@ Pestaña **Actions** ▸ **«iOS · build + tests»** ▸ **«Run workflow»**. 
 | Interfaz en simulador | `xcodebuild test` | 6 / 6 |
 | Análisis estático Dart | `flutter analyze` | sin avisos |
 | Reglas del espejo funcional | `flutter test` | 28 / 28 |
-| APK instalable | `flutter build apk --release` | artefacto `citas-medicas-apk` |
+| APK instalable | `flutter build apk --release` | artefacto `citas-medicas-apk` (workflow **Android · APK**) |
 
 ---
 
