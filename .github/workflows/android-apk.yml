@@ -4,12 +4,9 @@
 # No necesitas Android Studio ni un teléfono conectado: el runner de Linux de
 # GitHub hace el trabajo y tú solo descargas el archivo.
 #
-# ⚠️ ESTE ARCHIVO ES EL BORRADOR DE `ci/`. Para activarlo hay que copiarlo a
-# `.github/workflows/android-apk.yml` desde una cuenta con permiso `workflows`
-# (GitHub rechaza los push que crean o modifican workflows con un token de
-# GitHub App sin ese permiso). Mientras no se active, el APK se obtiene desde el
-# workflow «iOS · build + tests», que también compila la app Android.
-# Ver docs/03-workflows.md §3.1.
+# ✅ ESTE WORKFLOW ESTÁ ACTIVO y ya se ha ejecutado en verde (artefacto
+# «citas-medicas-apk»). Cada cadena va por su lado: iOS en un runner de macOS e
+# Android en uno de Linux. El workflow «iOS · build + tests» NO compila Android.
 #
 # Cómo obtener el APK (cuando esté activo):
 #   1. Pestaña «Actions» ▸ «Android · APK» ▸ «Run workflow».
