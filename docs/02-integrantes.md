@@ -11,8 +11,7 @@
 | 5 | Mozombite Pérez, Erick Limber | Autenticación y sesión de usuario |
 | 6 | Rimarachin Ortiz, Yuli Estefani | Diseño de interfaz y experiencia de usuario |
 
-> Si el proyecto lo hizo una sola persona, se deja una única fila y se indica
-> «Trabajo individual» en la columna de rol.
+
 
 ## 2.2 Reparto de trabajo
 
