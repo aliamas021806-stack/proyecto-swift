@@ -203,3 +203,48 @@ artefacto **`xcodebuild-log`** trae el log completo de `xcodebuild`.
 
 Los tres workflows se pueden lanzar a mano cuando se quiera; no dependen de que
 haya cambios en el código.
+
+---
+
+## 3.7 GitHub Pages — la preview web permanente
+
+El repositorio publica el espejo web de la app mediante **GitHub Pages**, que
+sirve los archivos de la rama **`gh-pages`**.
+
+**URL fija:** <https://aliamas021806-stack.github.io/proyecto-swift/>
+
+| Dato | Valor |
+|---|---|
+| Rama publicada | `gh-pages` (solo contiene el build, no el código) |
+| Carpeta | raíz de la rama |
+| Requisito del repositorio | ser **público** (lo es) |
+| Coste | 0 € — Pages es gratis en repos públicos |
+
+### Cómo se regenera la preview
+
+```bash
+cd preview
+flutter build web --release --pwa-strategy=none --base-href /proyecto-swift/
+```
+
+Y se publica el contenido de `preview/build/web/` en la rama `gh-pages`.
+
+> ⚠️ `--base-href /proyecto-swift/` **es obligatorio**. GitHub Pages sirve el
+> proyecto en la subcarpeta `/<repo>/`; sin ese ajuste, el `index.html` busca
+> `main.dart.js` en la raíz del dominio y la página queda **en blanco**.
+
+### Configuración en GitHub (una sola vez)
+
+Si alguna vez hay que reactivarlo: **Settings ▸ Pages** ▸ *Source*:
+**Deploy from a branch** ▸ *Branch*: **`gh-pages`** / **`/ (root)`** ▸ **Save**.
+El primer despliegue tarda 1-2 minutos; luego cada push a `gh-pages` se publica
+solo.
+
+### Archivos que necesitan atención
+
+| Archivo | Por qué |
+|---|---|
+| `.nojekyll` | Evita que Jekyll ignore carpetas que empiezan por `_`. Sin él, la app no carga. |
+| `404.html` | Copia de `index.html`, para que las rutas relativas no den error. |
+| `flutter_service_worker.js` | Queda vacío a propósito (`--pwa-strategy=none`), para que el navegador no sirva versiones antiguas en caché. |
+

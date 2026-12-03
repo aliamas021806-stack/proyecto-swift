@@ -4,11 +4,38 @@ Aplicación de gestión de citas médicas para tres roles (paciente, médico y
 administrador), con las mismas reglas de negocio y el mismo Firebase en las dos
 plataformas.
 
+## ▶️ Probar la app en 10 segundos
+
+| Quiero… | Pulsa aquí | Qué pasa |
+|---|---|---|
+| **Usarla en el navegador** (móvil o PC, sin instalar nada) | **[Abrir la preview web](https://aliamas021806-stack.github.io/proyecto-swift/)** | Se abre la app completa, navegable y con datos demo |
+| **Instalarla en un Android** | **[Descargar el APK (16 MB)](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-arm64-v8a.apk)** | Descarga el `.apk` al pulsar; ábrelo y acepta «orígenes desconocidos» |
+| **Instalarla en un iPhone** | — | No es posible sin firma de Apple. Usa la preview web de la primera fila (funciona en Safari) |
+
+**Cuentas de prueba** · Médico `medico.demo02@example.com` / `111111` ·
+Administrador `admin.demo01@example.com` / `123456` · Paciente: créala con
+«Regístrate».
+
+> El enlace de la preview web lo sirve **GitHub Pages** desde la rama
+> `gh-pages` de este repositorio: es una URL fija que no caduca.
+
+### Otros APK de la misma versión
+
+| Archivo | Tamaño | Cuándo usarlo |
+|---|---|---|
+| [`arm64-v8a`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-arm64-v8a.apk) | 16 MB | **Recomendado**: móviles de los últimos ~7 años |
+| [`armeabi-v7a`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-armeabi-v7a.apk) | 14 MB | Móviles antiguos de 32 bits |
+| [`universal`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-universal.apk) | 46 MB | Sirve para todos (si dudas, usa este) |
+
+Todos: [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0)
+
+---
+
 | Carpeta | Qué es | Cómo se ejecuta |
 |---|---|---|
 | `CitasMedicas/` + `Sources/` | **App iOS** nativa en SwiftUI (el código del IPA validado en clase) | Xcode en un Mac, o GitHub Actions (compila y prueba en simulador) |
 | `app/` | **App Android** en Flutter (fuente del APK) | GitHub Actions ▸ **Android · APK** ▸ artefacto `citas-medicas-apk` · o [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0) |
-| `preview/` | Espejo web navegable del mismo código Dart | navegador (puerto 5060 del sandbox) |
+| `preview/` | Espejo web navegable del mismo código Dart | [GitHub Pages](https://aliamas021806-stack.github.io/proyecto-swift/) (rama `gh-pages`) |
 
 📚 **Documentación de entrega:** [`docs/`](docs/README.md)
 (función de la app, integrantes, workflows, relación con el IPA y fuentes).
@@ -42,11 +69,18 @@ Es un **espejo exacto** de las pantallas y de las reglas de negocio en Flutter
 Web, para que puedas hacer clic y verificar el comportamiento en el navegador
 del portátil. No es la app iOS: es una maqueta navegable de la misma lógica.
 
-- Abre la URL del preview que te pasó el asistente (puerto 5060).
+👉 **<https://aliamas021806-stack.github.io/proyecto-swift/>**
+
+- Funciona en **cualquier navegador**, incluido **Safari en un iPhone**.
+- No hay que instalar ni configurar nada.
 - Usa las mismas cuentas demo de abajo.
 - **Bug corregido y verificable aquí**: entra como paciente y verás sólo tus
   citas; en la cabecera de «Mis Citas» aparece *«Solo se muestran tus citas
   (paciente: …)»*.
+
+> La preview se sirve desde la rama `gh-pages` de este repositorio (build de
+> Flutter Web con `--base-href /proyecto-swift/`). Para regenerarla tras un
+> cambio en el código Dart: ver [`docs/03-workflows.md`](docs/03-workflows.md).
 
 > La preview es solo una ayuda visual. El código que se entrega a Xcode es el de
 > `CitasMedicas/` + el paquete `Sources/CitasMedicasCore/`.
@@ -361,23 +395,30 @@ reglas de negocio, hablando con el mismo Firebase por REST.
 
 ### Descargar el APK (ya compilado)
 
-**[Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0)** — descarga directa:
+Cada nombre es un **enlace de descarga directa**: al pulsarlo baja el archivo.
 
 | Archivo | Tamaño | Cuándo usarlo |
 |---|---|---|
-| `apk-citas-medicas-arm64-v8a.apk` | 16 MB | **Recomendado**: móviles Android actuales. |
-| `apk-citas-medicas-armeabi-v7a.apk` | 14 MB | Móviles antiguos de 32 bits. |
-| `apk-citas-medicas-universal.apk` | 46 MB | Sirve para todos. |
+| [`apk-citas-medicas-arm64-v8a.apk`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-arm64-v8a.apk) | 16 MB | **Recomendado**: móviles Android actuales. |
+| [`apk-citas-medicas-armeabi-v7a.apk`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-armeabi-v7a.apk) | 14 MB | Móviles antiguos de 32 bits. |
+| [`apk-citas-medicas-universal.apk`](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-universal.apk) | 46 MB | Sirve para todos. |
+
+Página de la versión: [Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0)
 
 Cópialo al teléfono, ábrelo y acepta «Instalar apps desconocidas».
 
+> ⚠️ **Aviso de Play Protect.** El APK está firmado con la clave de depuración de
+> Android, así que Google Play Protect puede mostrar un aviso de «app no
+> segura». Es normal en una entrega académica: elige **«Instalar de todas
+> formas»**. Para publicar en Google Play haría falta un keystore propio.
+
 ### Regenerarlo desde GitHub Actions
 
-1. Primero **activa el workflow del APK** (una sola vez): copia
-   `ci/android-apk.yml` a `.github/workflows/android-apk.yml`. Instrucciones en
-   [`docs/03-workflows.md`](docs/03-workflows.md) §3.
-2. Pestaña **Actions** ▸ workflow **«Android · APK»** ▸ **«Run workflow»**.
-3. Al terminar (≈3-5 min) entra en la ejecución y baja el artefacto
+El workflow **ya está activo** en `.github/workflows/android-apk.yml` (no hay
+que activar nada).
+
+1. Pestaña **Actions** ▸ workflow **«Android · APK»** ▸ **«Run workflow»**.
+2. Al terminar (≈3-5 min) entra en la ejecución y baja el artefacto
    **`citas-medicas-apk`**.
 
 > El workflow **«iOS · build + tests»** NO compila Android: solo hace
@@ -417,7 +458,9 @@ iOS de `CitasMedicas/` + `Sources/CitasMedicasCore/`, con la app Android ya
 separada en `app/` en lugar de mezclada en el mismo árbol.
 
 Para cerrar el requisito del IPA sin depender de un Mac, el repositorio incluye
-el workflow **«iOS · IPA (sin firma)»** en [`ci/ipa.yml`](ci/ipa.yml), que
+el workflow **«iOS · IPA (sin firma)»** en
+[`.github/workflows/ipa.yml`](.github/workflows/ipa.yml) (el borrador
+equivalente está en [`ci/ipa.yml`](ci/ipa.yml)), que
 empaqueta un `.ipa` con el mismo método que se usó en clase (archive para
 dispositivo real + `Payload/`). Es entregable, pero no instalable: iOS exige
 firma de Apple.
@@ -428,3 +471,42 @@ firma de Apple.
 
 Todos los detalles, la comparación entre ambos repositorios y los pasos para
 generarlo en [`docs/04-relacion-ipa.md`](docs/04-relacion-ipa.md).
+
+---
+
+## ¿Cómo se prueba la app? (las cuatro vías)
+
+La app iOS **no se puede instalar desde un enlace** sin firma de Apple. Eso no es
+una carencia de este repositorio: es cómo funciona iOS. Por eso se entregan
+varias formas de comprobarla, ordenadas de la más simple a la más completa.
+
+| Vía | Qué necesita | Qué se comprueba |
+|---|---|---|
+| **1. Preview web** · <https://aliamas021806-stack.github.io/proyecto-swift/> | solo un navegador | La app **se usa de verdad**: sus pantallas, los tres roles y las reglas de negocio. Funciona también en Safari de iPhone. |
+| **2. APK en Android** · [descargar](https://github.com/aliamas021806-stack/proyecto-swift/releases/download/v6.7.0/apk-citas-medicas-arm64-v8a.apk) | un Android | La app **nativa instalada**, igual que las demás apps del teléfono. |
+| **3. Tests en la nube** · [Actions](https://github.com/aliamas021806-stack/proyecto-swift/actions) | nada | Que el **código iOS compila y pasa las pruebas** en un simulador de iPhone 16 (115 de lógica + 6 de interfaz). |
+| **4. Xcode en un Mac** · `xcodegen generate` + ⌘R | macOS + Xcode | La app iOS **ejecutándose** en simulador de iPhone. |
+
+### Sobre el `.ipa`
+
+El `.ipa` de este repositorio **es un archivo de entrega, no un instalador**:
+está compilado para dispositivo real (`-sdk iphoneos`) pero sin firma de Apple,
+así que iOS lo rechaza al abrirlo. Es el mismo método con el que se generó el
+IPA que se validó en clase.
+
+Para que un enlace **instale** algo en un iPhone haría falta una cuenta de
+Apple Developer (99 $/año) y una de estas tres vías: **TestFlight** (enlace
+público), **Ad Hoc** (hasta 100 UDID registrados) o **App Store** (revisión de
+Apple). Ninguna es posible sin esa cuenta.
+
+### Regenerar la preview web
+
+```bash
+cd preview
+flutter build web --release --pwa-strategy=none --base-href /proyecto-swift/
+# y publicar el contenido de build/web en la rama gh-pages
+```
+
+> `--base-href /proyecto-swift/` **no es opcional**: sin él la app se sirve en
+> blanco al vivir en la subcarpeta `/<repo>/` de GitHub Pages.
+
