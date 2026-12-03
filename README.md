@@ -361,7 +361,7 @@ reglas de negocio, hablando con el mismo Firebase por REST.
 
 ### Descargar el APK (ya compilado)
 
-**[Releases ▸ v6.7.0](../../releases/tag/v6.7.0)** — descarga directa:
+**[Releases ▸ v6.7.0](https://github.com/aliamas021806-stack/proyecto-swift/releases/tag/v6.7.0)** — descarga directa:
 
 | Archivo | Tamaño | Cuándo usarlo |
 |---|---|---|
