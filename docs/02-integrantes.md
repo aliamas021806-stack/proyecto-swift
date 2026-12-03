@@ -8,6 +8,8 @@
 | 2 | Cabeza Molina, Alejandra Constanza | App Android (Flutter) y CI/CD |
 | 3 | Caro Saldaña, Joel Renato | Backend Firebase y modelo de datos |
 | 4 | Gonzales Quintanilla, Jesús Abdel | Pruebas y documentación |
+| 5 | Mozombite Pérez, Erick Limber | Autenticación y sesión de usuario |
+| 6 | Rimarachin Ortiz, Yuli Estefani | Diseño de interfaz y experiencia de usuario |
 
 > Si el proyecto lo hizo una sola persona, se deja una única fila y se indica
 > «Trabajo individual» en la columna de rol.
@@ -16,8 +18,10 @@
 
 | Área | Qué incluye | Responsable |
 |---|---|---|
-| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView`, tema y paleta | Alvarado Suarez, Alissa Milagro |
-| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | Alvarado Suarez, Alissa Milagro |
+| Interfaz iOS | Pantallas SwiftUI, `NavigationStack`, `TabView` y navegación por rol | Alvarado Suarez, Alissa Milagro |
+| Autenticación y sesión | Login y registro, resolución de rol, Keychain, sesión persistida | Mozombite Pérez, Erick Limber |
+| Diseño de interfaz y experiencia de usuario | Paleta y tema, material de citas, estados de carga, error y vacío | Rimarachin Ortiz, Yuli Estefani |
+| Interfaz Android | Pantallas Flutter, Material 3, adaptación a pantalla de teléfono | Cabeza Molina, Alejandra Constanza |
 | Dominio y reglas | Paquete `CitasMedicasCore`: casos de uso y reglas §6 y §11 | Cabeza Molina, Alejandra Constanza |
 | Datos y backend | Firestore por REST, Identity Toolkit, reglas de seguridad | Gonzales Quintanilla, Jesús Abdel |
 | Pruebas | 115 pruebas Swift, 6 de interfaz y 28 pruebas Dart | Gonzales Quintanilla, Jesús Abdel |
